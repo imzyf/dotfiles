@@ -16,6 +16,7 @@ follow     dot_agents/skills/context7/**
 follow     dot_agents/skills/deslop/**
 follow     dot_agents/skills/draft/**
 follow     dot_agents/skills/gh/**
+follow     dot_agents/skills/ops/**
 follow     dot_agents/skills/oracle/**
 follow     dot_agents/skills/review/**
 follow     dot_agents/skills/symlink_surge
@@ -25,6 +26,7 @@ follow     dot_cargo/**
 follow     dot_claude/**
 follow     dot_codex/**
 follow     dot_config/git/**
+follow     dot_config/pup/**
 follow     dot_config/starship/**
 follow     dot_config/uv/**
 follow     dot_homebrew/**
@@ -88,7 +90,6 @@ watch      .github/workflows/**
 watch      dot_agents/skills/glab/**
 watch      dot_agents/skills/new-branch/**
 watch      dot_agents/skills/set-goal/**
-watch      dot_agents/skills/snow/**
 watch      dot_config/private_glab-cli/**
 watch      dot_config/rex/**
 watch      dot_local/bin/executable_setup-rex
