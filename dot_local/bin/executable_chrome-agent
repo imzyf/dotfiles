@@ -1,0 +1,43 @@
+#!/bin/zsh
+# Usage: chrome-agent [command [args...]]
+# Starts the agents' own browser unless it already answers on its debugging port, then runs the command.
+set -euo pipefail
+
+# The usual DevTools port, 9222, is where the personal Chrome answers when its remote debugging is on.
+port=9333
+
+answers() {
+  curl --silent --fail --max-time 1 --output /dev/null "http://127.0.0.1:$port/json/version"
+}
+
+if ! answers; then
+  # open hands the browser to launchd, so it outlives the MCP server that started it: Pi kills a stopped server's whole process group.
+  # Chrome ignores --remote-debugging-port on its default data directory, hence the separate one.
+  # Chrome brings itself to the front when it opens its first window, even under open -g, so it starts without one.
+  open -g -a 'Google Chrome Beta' --args \
+    --user-data-dir="$HOME/Library/Application Support/chrome-agent" \
+    --remote-debugging-port="$port" \
+    --no-first-run --no-default-browser-check --no-startup-window
+  for _ in {1..50}; do
+    answers && break
+    sleep 0.2
+  done
+  if answers; then
+    # A browser with no page reads to agents as a broken connection, so open a window that stays in the background.
+    node --input-type=module -e '
+      const version = await (await fetch(`http://127.0.0.1:${process.argv[1]}/json/version`)).json();
+      const session = new WebSocket(version.webSocketDebuggerUrl);
+      session.onopen = () => session.send(JSON.stringify({id: 1, method: "Target.createTarget",
+        params: {url: "about:blank", newWindow: true, background: true}}));
+      session.onmessage = () => session.close();
+      session.onerror = () => process.exit(1);
+    ' "$port" || print -u2 "chrome-agent: could not open a background window."
+  else
+    # A Chrome Beta started without these arguments keeps open from passing them.
+    print -u2 "chrome-agent: nothing answers on 127.0.0.1:$port; quit Google Chrome Beta and run chrome-agent again."
+    exit 1
+  fi
+fi
+
+(( $# )) && exec "$@"
+answers
