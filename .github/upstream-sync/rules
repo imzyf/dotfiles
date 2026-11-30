@@ -25,6 +25,7 @@ follow     dot_bunfig.toml
 follow     dot_cargo/**
 follow     dot_claude/**
 follow     dot_codex/**
+follow     dot_config/agent-guard/**
 follow     dot_config/git/**
 follow     dot_config/pup/**
 follow     dot_config/starship/**
