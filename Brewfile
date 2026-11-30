@@ -68,6 +68,8 @@ brew "steipete/tap/oracle", trusted: true
 brew "pinentry-mac"
 # Pluggable multi-language version manager
 brew "proto"
+# CLI companion with 200+ commands across 33+ Datadog products
+brew "pup"
 # Restore Rex sessions and their coding agent conversations after the server stops
 brew "entwining/tap/rexume", trusted: true
 # Search tool like grep and The Silver Searcher
@@ -108,6 +110,8 @@ cask "font-inconsolata-lgc-nerd-font"
 cask "fork"
 # Web browser
 cask "google-chrome"
+# Web browser that agents drive, a separate app from the personal Chrome
+cask "google-chrome@beta"
 # Free and open-source media player
 cask "iina"
 # Tool to optimise images to a smaller size

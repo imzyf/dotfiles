@@ -1,6 +1,7 @@
 [
   "{{ output "getconf" "DARWIN_USER_TEMP_DIR" | trim | trimSuffix "/" }}",
   "/private/tmp/.pnpm-store",
+  "/private/tmp/claude-{{ .chezmoi.uid }}",
   "/private/tmp/diff.*",
   "/private/tmp/pnpm-*-{{ .chezmoi.uid }}",
   "/private/tmp/pnpm-*-{{ .chezmoi.uid }}/**/*",
@@ -8,8 +9,12 @@
   "~/.cache",
   "~/.cargo",
   "~/.gnupg/trustdb.gpg",
+  "~/.local/bin",
   "~/.local/share/uv",
+  "~/.local/state/rexume",
   "~/.npm",
+  "~/.oracle/sessions",
+  "~/.pi",
   "~/.pnpm-store",
   "~/.proto",
   "~/.rustup",
@@ -18,5 +23,6 @@
   "~/Code/.pnpm",
   "~/Code/worktrees",
   "~/Library/Caches",
+  "~/Library/Logs/slackcli",
   "~/go/pkg"
 ]

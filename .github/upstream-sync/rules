@@ -16,6 +16,7 @@ follow     dot_agents/skills/context7/**
 follow     dot_agents/skills/deslop/**
 follow     dot_agents/skills/draft/**
 follow     dot_agents/skills/gh/**
+follow     dot_agents/skills/ops/**
 follow     dot_agents/skills/oracle/**
 follow     dot_agents/skills/review/**
 follow     dot_agents/skills/symlink_surge
@@ -24,11 +25,14 @@ follow     dot_bunfig.toml
 follow     dot_cargo/**
 follow     dot_claude/**
 follow     dot_codex/**
+follow     dot_config/agent-guard/**
 follow     dot_config/git/**
+follow     dot_config/pup/**
 follow     dot_config/starship/**
 follow     dot_config/uv/**
 follow     dot_homebrew/**
 follow     dot_ignore
+follow     dot_local/bin/executable_chrome-agent
 follow     dot_local/bin/executable_open
 follow     dot_local/bin/executable_rust-analyzer
 follow     dot_local/share/claude-launcher/**
@@ -37,6 +41,7 @@ follow     dot_zprofile
 follow     dot_zsh/**
 follow     dot_zshenv
 follow     modify_private_dot_claude.json
+follow     private_dot_oracle/**
 follow     private_dot_pi/**
 follow     private_Library/**
 follow     private_dot_cache/private_codex-tmp/.keep
@@ -88,12 +93,10 @@ watch      .github/workflows/**
 watch      dot_agents/skills/glab/**
 watch      dot_agents/skills/new-branch/**
 watch      dot_agents/skills/set-goal/**
-watch      dot_agents/skills/snow/**
 watch      dot_config/private_glab-cli/**
 watch      dot_config/rex/**
 watch      dot_local/bin/executable_setup-rex
 watch      dot_local/bin/executable_snow
-watch      private_dot_oracle/**
 
 # 不需要
 skip       .chezmoiscripts/run_after_setup-npm-registry.sh.tmpl
