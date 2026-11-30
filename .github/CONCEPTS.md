@@ -41,12 +41,12 @@ chezmoi apply "$HOME/.chezmoiscripts/setup-gitconfig.sh"
 一个工具在哪里声明，取决于它能容忍多久的更新延迟：
 
 - Coding agent 不能容忍延迟。`claude` 和 `pi` 由 `after` 阶段的一个 `run_once` 脚本用厂商安装程序安装，不固定版本；`claude` 自己更新，`pi` 只在运行 `pi update` 时更新，所以由 unattended-upgrades job 调用。Pi 用它的托管安装，不用 Homebrew formula 或 npm 包，因为只有托管安装固定了传递依赖。`codex` 来自 `homebrew/cask` 官方的 CLI cask，它的更新也交给同一个 job，它报告的更新命令是 `brew upgrade --cask codex`。
-- 和 agent 相关的 CLI（`ctx7`、`oracle`）也在 `Brewfile` 里；`oracle` 来自 `steipete/tap`，因为它没有自更新。`brew bundle` 没有 gh extension 的条目类型，所以 [`run_onchange_after_install-gh-extensions.sh`](../.chezmoiscripts/run_onchange_after_install-gh-extensions.sh) 在 apply 时安装 `gh stack` 和 `gh actions-lock`，不需要 gh 登录。Claude Code 的 sandbox 写不了 gh 的 extension 目录，agent 无法在第一次使用时自己安装。
+- 和 agent 相关的 CLI（`ctx7`、`oracle`）以及 `ops` skill 用到的服务 CLI（`sentry`、`pup`、`slackcli`）也在 `Brewfile` 里；`oracle` 来自 `steipete/tap`，因为它没有自更新。`twg` 没有 formula，由 [agent CLI 安装脚本](../.chezmoiscripts/run_once_after_install-agent-clis.sh)用官方安装脚本安装，由 unattended-upgrades 升级。`brew bundle` 没有 gh extension 的条目类型，所以 [`run_onchange_after_install-gh-extensions.sh`](../.chezmoiscripts/run_onchange_after_install-gh-extensions.sh) 在 apply 时安装 `gh stack` 和 `gh actions-lock`，不需要 gh 登录。Claude Code 的 sandbox 写不了 gh 的 extension 目录，agent 无法在第一次使用时自己安装。
 - 后台开发工具（`typescript`、`typescript-language-server`、Pyright、gopls、mbx）的版本固定在 `.github/dev-tools`。
 - 运行时（通过 proto 管理的 `node`、`bun`、`pnpm`、`go`，以及通过 rustup 管理的 Rust）由各自的管理器解析，不固定版本，也没有等待期。`oracle` 和 `ctx7` 的 formula 会拉入 Homebrew 的 `node`（`oracle` 还有 `pnpm`），本仓库的 `Brewfile` 还装了 Homebrew 的 `go`。它们在 `PATH` 上排在 proto 的 shim 后面，不是运行时渠道，所以这些 CLI 用的是本仓库不固定版本的 Node。
 - GUI 和日常 app 是 `Brewfile` 里的 cask，只在 App Store 上架的 app 是 `mas` 条目。
 
-`Brewfile` 由本仓库维护。它保留上游的命令行工具、agent 相关工具和 `entwining/tap` 里的工具，去掉本机不用的 app 和服务 CLI，例如 Snowflake 和 Resend 的 CLI，再加上自己的 app 和 PHP、Composer 等开发工具。
+`Brewfile` 由本仓库维护。它保留上游的命令行工具、agent 相关工具和 `entwining/tap` 里的工具，去掉本机不用的 app 和服务 CLI，例如 Resend 和 Inngest 的 CLI，再加上自己的 app 和 PHP、Composer 等开发工具。
 
 Brewfile 安装脚本用 [`brew bundle --no-upgrade`](https://docs.brew.sh/Manpage#bundle-subcommand) 把安装和升级分开。formula 和 cask 的升级归 unattended-upgrades job，App Store 的更新偏好留在本机。
 
@@ -118,13 +118,13 @@ Desktop 把已注册的偏好存在 `[desktop]` 下，迁移后删除它们在 g
 
 [Codex requirements 脚本](../.chezmoiscripts/run_onchange_after_setup-codex-requirements.sh.tmpl)把渲染后的 requirements 装成 root 所有的 `/etc/codex/requirements.toml`，需要 sudo，所以在交互式终端里 apply。
 
-`development` 文件系统 profile 独立存在：`:root = write`；`~/.ssh` 整体拒绝，只放行 ssh 和 Git 签名验证用到的 `config`、`allowed_signers` 和 `known_hosts`；每个 workspace 根目录下的 `.env`、`.env.local`、`.git/config` 和 `.git/hooks` 只读，和 Claude Code、Pi 在工作目录里禁止写的 Git hook 和配置一致（linked worktree 的共享 Git 目录仍然可写，profile 里静态的路径规则跟不到它）；不复制各工具的缓存列表，也不放行宽泛的命令。程序可以通过正常接口使用凭据和环境文件，但修改或删除它们仍需要用户明确要求。文件系统权限不等于允许远程 Git 操作或涉及密钥的 chezmoi 操作。
+`development` 文件系统 profile 独立存在：`:root` 只读，只开放 workspace 根目录、两个临时目录、共享写入路径和凭据目录；不拒绝任何读取，因为 Codex 的 profile 里只要有一条拒绝读取的规则，批准提权后的命令也仍在 sandbox 里运行，共享的禁读路径交给 [agent guard](#agent-guard)。其他写入，例如另一个 checkout 里 linked worktree 的共享 Git 目录，要经过批准的提权，在 sandbox 外运行；每个 workspace 根目录下的 `.env`、`.env.local`、`.git/config` 和 `.git/hooks` 只读，和 Claude Code、Pi 在工作目录里禁止写的 Git hook 和配置一致（linked worktree 的共享 Git 目录仍然可写，profile 里静态的路径规则跟不到它）；不复制各工具的缓存列表，也不放行宽泛的命令。程序可以通过正常接口使用凭据和环境文件，但修改或删除它们仍需要用户明确要求。文件系统权限不等于允许远程 Git 操作或涉及密钥的 chezmoi 操作。
 
 [Browser modifier](../dot_codex/browser/modify_config.toml) 把[它的模板](../.chezmoitemplates/codex/browser/config.toml)覆盖到 Desktop 写入的 full-CDP 和上传允许列表上；模板有意为 Browser 工具放宽限制，给予无需确认的 full-CDP 控制，让 agent 的运行不用等人在键盘前确认。
 
 [openai/codex#40254](https://github.com/openai/codex/issues/40254) 记录了当前 macOS 上的复现：没有显式的 Browser 缓存读规则时，Chrome 无法通过可信 RPC 的路径校验。保留 `~/.codex/plugins/cache/openai-bundled/browser` 作为唯一额外的只读路径，让可信 worker 能加载 Desktop 运行时拥有的 Browser 服务；chezmoi 的 `private_`、`readonly_` 源文件和 `chmod` 都不能建立可信的权限根。只有在删除源文件规则、apply 渲染后的配置、完全重启 Desktop、确认实际权限表里没有这条规则，并且在新任务里第一次初始化 Chrome 就成功（之前没有 Browser 尝试或重试）之后，才删除这个例外。
 
-`features.network_proxy = true` 对 sandbox 里的命令执行 `development` profile 的域名和 Unix socket 规则。Claude Code、Codex 和 [Pi 的命令 sandbox](#pi-配置) 从 [`sandbox/allowed-domains.json`](../.chezmoitemplates/sandbox/allowed-domains.json) 和 [`sandbox/allowed-unix-sockets.json`](../.chezmoitemplates/sandbox/allowed-unix-sockets.json) 渲染共享的域名和 socket 路径。Claude Code 和 Pi 还从同一个目录渲染写入路径、读取规则和 Mach lookup，Claude Code 另外加上 agent 状态的写入路径。Pi 另外允许写 Claude Code 的 sandbox `TMPDIR`，Claude Code 编排者把分给 Pi worker 的结果文件放在那里；Claude Code 保存在其中的 session 状态仍然拒绝写入。共享域名列表包含由 `npmHost` 渲染出的 `npm.invalid` 和由 `tailnetDomain` 渲染出的 `*.tailnet.invalid`；`invalid` 是保留的顶级域名，永远解析不到。`allow_local_binding` 让命令能监听本地端口、直接访问 loopback，开发服务器和浏览器 SSO 回调需要这一点。它也关掉了代理的私有地址检查：解析到私有地址的允许列表内主机名会被放行，云 metadata 端点这类不在列表里的私有或链路本地地址只因不在允许列表而被拒绝；Codex 把私有网段放进 `NO_PROXY`，所以直接连局域网地址会在 OS sandbox 里表现为连接错误，而不是策略拒绝。socket 条目允许访问 GnuPG、OrbStack 的 Docker daemon、Rex、ra broker、Maskey service 等本地服务，以及 Codex 设为命令 `TMPDIR` 的 `~/.cache/codex-tmp` 目录，工具会在那里绑定自己的 socket。Web search、MCP、Browser 和 Computer Use 有各自的网络控制。修改代理功能后重启 Desktop，命令才会使用新策略。
+`features.network_proxy = true` 对 sandbox 里的命令执行 `development` profile 的域名和 Unix socket 规则。Claude Code、Codex 和 [Pi 的命令 sandbox](#pi-配置) 从 [`sandbox/allowed-domains.json`](../.chezmoitemplates/sandbox/allowed-domains.json) 和 [`sandbox/allowed-unix-sockets.json`](../.chezmoitemplates/sandbox/allowed-unix-sockets.json) 渲染共享的域名和 socket 路径。三者也都从 [`sandbox/allowed-write-paths.json`](../.chezmoitemplates/sandbox/allowed-write-paths.json) 和凭据目录中标记 `allowWrite` 的条目渲染写入路径，Claude Code 和 Pi 还从同一个目录渲染读取规则和 Mach lookup。共享写入路径包含 Claude Code 的 sandbox `TMPDIR`，Claude Code 编排者把分给 Pi worker 的结果文件放在那里；Pi 拒绝写入其中保存 session 状态的目录。Claude Code 另外只加上 `~/.claude` 和 `~/.codex`，Pi 的 sandbox 不保护其中的 agent 设置。`~/.config` 的其他部分不在任何写入路径里：那里的 Git、shell 和终端配置在 sandbox 外运行，sandbox 里写入的内容会在 sandbox 外生效。共享域名列表包含由 `npmHost` 渲染出的 `npm.invalid` 和由 `tailnetDomain` 渲染出的 `*.tailnet.invalid`；`invalid` 是保留的顶级域名，永远解析不到。`allow_local_binding` 让命令能监听本地端口、直接访问 loopback，开发服务器和浏览器 SSO 回调需要这一点。它也关掉了代理的私有地址检查：解析到私有地址的允许列表内主机名会被放行，云 metadata 端点这类不在列表里的私有或链路本地地址只因不在允许列表而被拒绝；Codex 把私有网段放进 `NO_PROXY`，所以直接连局域网地址会在 OS sandbox 里表现为连接错误，而不是策略拒绝。socket 条目允许访问 GnuPG、OrbStack 的 Docker daemon、Rex、ra broker、Maskey service 等本地服务，以及 Codex 设为命令 `TMPDIR` 的 `~/.cache/codex-tmp` 目录，工具会在那里绑定自己的 socket。Web search、MCP、Browser 和 Computer Use 有各自的网络控制。修改代理功能后重启 Desktop，命令才会使用新策略。
 
 代理在命令第一次被拒绝的请求时结束整个命令，并报告 `Network access to "<host>" was blocked: <reason>`；Claude Code 的 sandbox 只在 `<sandbox_violations>` 里列出拒绝，命令继续运行。所以 Claude Code 在命令正常工作之外报告的主机，在 Codex 下也会让这个命令失败。工具自己发出这类请求时，例如遥测、更新检查或平台探测，用工具的开关在 [`dot_zshenv`](../dot_zshenv) 里关掉，所有 zsh 都会读这个文件，包括终端和两个 agent 的命令。只有 zsh 启动时设不了开关的请求，才考虑加进共享允许列表；一个主机因为别的请求被允许后，它的开关仍然保持设置。
 
@@ -134,15 +134,15 @@ Desktop 把已注册的偏好存在 `[desktop]` 下，迁移后删除它们在 g
 
 ### GitLab CLI 配置
 
-glab 从 `~/.config/glab-cli` 读配置，由 `~/.zshenv` 用 `GLAB_CONFIG_DIR` 指定，不用 macOS 默认的 `~/Library/Application Support`，因为 Claude Code 的 sandbox 能写 `~/.config`，不能写 `~/Library`。上游用 modifier 管理 `config.yml` 的顶层偏好，本仓库只观察它，不部署，这个文件完全由 glab 自己写。[glab 设置脚本](../.chezmoiscripts/run_onchange_after_setup-glab.sh.tmpl)用 `glab config set` 从 Maskey 复制私有 GitLab 的 OAuth application ID，只在 glab 从没登录过那个 host 时运行网页登录。ID 改变后，要重新调度这个脚本才会写进 glab。
+glab 从 `~/.config/glab-cli` 读配置，由 `~/.zshenv` 用 `GLAB_CONFIG_DIR` 指定，不用 macOS 默认的 `~/Library/Application Support`。这个目录登记在[凭据目录列表](../.chezmoitemplates/sandbox/credential-directories.json)里并标记 `allowWrite`，所以三个 runtime 的 sandbox 都能写它，agent guard 拒绝 agent 读取它。上游用 modifier 管理 `config.yml` 的顶层偏好，本仓库只观察它，不部署，这个文件完全由 glab 自己写。[glab 设置脚本](../.chezmoiscripts/run_onchange_after_setup-glab.sh.tmpl)用 `glab config set` 从 Maskey 复制私有 GitLab 的 OAuth application ID，只在 glab 从没登录过那个 host 时运行网页登录。ID 改变后，要重新调度这个脚本才会写进 glab。
 
-网页登录把 token 明文存进 `config.yml`，不用 glab 默认的 Keychain。glab 每次刷新都要保存新 token，保存不了就拒绝刷新，而 Codex 在 Keychain 可写的环境里运行不了 glab：它的 sandbox 拒绝 Keychain 写入需要的共享内存写，profile 拒绝 `~/.ssh` 时，提权也不能让命令离开这个 sandbox。所以用 Keychain 要放弃 `~/.ssh` 的保护，而 Keychain 本来也挡不住 agent，agent 在 sandbox 里通过 glab 就能用 token；明文放弃的只是文件副本（例如备份）的保护。每次刷新都会让旧 token 失效，所以副本只在下次刷新前有用，除非偷到副本的人先刷新并保住 session，这时 glab 的下次刷新会报 `invalid_grant`。重新登录用设置脚本里的登录命令；`glab auth status` 提示的 `glab auth login` 会把 token 放回 Keychain。
+网页登录把 token 明文存进 `config.yml`，不用 glab 默认的 Keychain。glab 每次刷新都要保存新 token，保存不了就拒绝刷新，而 Codex 的 sandbox 拒绝 Keychain 写入需要的共享内存写，用 Keychain 时 Codex 下的每次刷新都要批准提权。Keychain 本来也挡不住 agent，agent 在 sandbox 里通过 glab 就能用 token；明文放弃的只是文件副本（例如备份）的保护。每次刷新都会让旧 token 失效，所以副本只在下次刷新前有用，除非偷到副本的人先刷新并保住 session，这时 glab 的下次刷新会报 `invalid_grant`。重新登录用设置脚本里的登录命令；`glab auth status` 提示的 `glab auth login` 会把 token 放回 Keychain。
 
 ### Claude Code 配置
 
 上游把 Claude Code 设置、sandbox 和集成的决定写在 `.claude/rules/claude-code-settings.md`，本仓库只观察这个文件，不部署。
 
-`~/.claude/settings.json` 由 [modifier](../dot_claude/modify_private_settings.json) 合并[设置片段](../.chezmoitemplates/claude/settings.json)，片段是覆盖层，本地改动叠加在这里，目前没有本地改动。
+`~/.claude/settings.json` 由 [modifier](../dot_claude/modify_private_settings.json) 合并[设置片段](../.chezmoitemplates/claude/settings.json)，片段是覆盖层，本地改动叠加在这里。
 
 `disableDeepLinkRegistration`、`DISABLE_TELEMETRY` 和 `DISABLE_ERROR_REPORTING` 放在 managed settings 里，由 [sudo 脚本](../.chezmoiscripts/run_onchange_after_setup-claude-managed-settings.sh.tmpl)装成 root 所有的 `/Library/Application Support/ClaudeCode/managed-settings.json`。用 `--setting-sources` 跳过用户设置的 session 也会读这个文件。任何 managed settings 文件都会让 Claude Code 把内置的 `cc-plugin-sec-default` 插件放在最外层，所以片段把 `prependPlugins` 设为空列表。
 
@@ -176,7 +176,13 @@ Pi 的 `npmCommand` 对整个 `@earendil-works/*` scope 使用 npm 的[发布时
 
 ### Oracle 配置
 
-上游用 modifier 管理 `~/.oracle/config.json` 的部分 key，本仓库只观察这些文件，`~/.oracle/config.json` 由本机自己维护。`oracle` skill 跟随上游。
+[modifier](../private_dot_oracle/modify_private_config.json) 把[模板](../.chezmoitemplates/oracle/config.json)里的 key 覆盖到 `~/.oracle/config.json` 上，其余 key 由本机自己维护。模板让手动运行的 Oracle 和 `oracle` skill 用同样的 attach 和模型选择方式，用 `browser.remoteChrome` 连接 [agent 浏览器](#agent-浏览器)，并让浏览器留在后台、关掉通知。`oracle` skill 跟随上游。
+
+### Agent 浏览器
+
+agent 操作网页用 Google Chrome Beta，由 [`chrome-agent`](../dot_local/bin/executable_chrome-agent) 用独立的 profile 和 127.0.0.1 上的 DevTools 端口启动，连接时不弹出需要有人点击的 `Allow remote debugging?`。它是另一个 app，而不是个人 Chrome 的另一个 profile：Chrome 在默认数据目录上忽略 `--remote-debugging-port`，在个人数据目录上开端口会暴露其中所有 profile，而 `Google Chrome.app` 的第二个实例和个人 Chrome 共用同一个 app 身份。这个 profile 里的 ChatGPT 和工作服务由用户在 setup 之后手动登录。
+
+每个 runtime 的 `chrome-agent` MCP server 通过 `chrome-agent` 运行，端口没有响应时它才启动浏览器。浏览器之后退出时，这些 server 和 Oracle 不会再启动它，而 command sandbox 里启动不了 Chromium，所以 agent 要在 sandbox 外运行 `chrome-agent`。`chrome-user` MCP server 用 `--autoConnect` 连接个人 Chrome，只用于需要用户个人账号或已打开标签页的任务，Chrome 每次连接的 Allow 提示保护这些登录。Claude Code 和 Pi 从[同一个片段](../.chezmoitemplates/mcp/servers.json)渲染 MCP server，Codex 从同一个条目渲染 `chrome-agent`，用自带的 Chrome 插件连接个人 Chrome。只有 Pi 把 server 的 `description` 展示给模型，所以该用哪个浏览器写在 [`local.md`](../.chezmoitemplates/agents/local.md) 的 Tools 里。
 
 ## Rex 集成
 
@@ -199,6 +205,10 @@ hook 报告的是运行它的进程继承的 `REX_*`，而 `rex whoami` 接受�
 [`Brewfile`](../Brewfile) 从 `entwining/tap` 安装 [agent-guard](https://github.com/Entwining/agent-guard)，提供 `/opt/homebrew/bin/agent-guard`。[Codex requirements](../.chezmoitemplates/codex/requirements.toml) 把 hook 放在 `managed_dir` 下，[`guard-bash`](../dot_codex/managed-hooks/executable_guard-bash) 检查 Homebrew 的二进制存在后，用 `--runtime codex` exec 它。[Pi 扩展包](https://github.com/Entwining/pi-extensions#extensions)里的 guard 适配器把 Pi 的工具调用映射成 guard 事件，调用同一个可执行文件。Claude Code 的设置片段用一条 `Bash|Read|Edit|Write|Grep` 注册了它，这些工具共用同一个超时和失败策略。
 
 guard 把自己的失败，包括超过内部时限，报告为 exit 2，各运行时都把它当成阻止。guard 启动不了或 hook 超时，由运行时决定：Pi 扩展对干净通过以外的任何结果都阻止。Codex 在这些情况下会执行调用，而且没有对应的设置，所以 `guard-bash` 自己阻止缺失的二进制，它的 hook 超时必须大于 guard 的时限。
+
+guard 不认识的凭据目录在 [`sandbox/credential-directories.json`](../.chezmoitemplates/sandbox/credential-directories.json) 里登记一次，它生成 guard 的[声明文件](../dot_config/agent-guard/credential-directories.json.tmpl)，guard 因此拒绝 agent 读取、搜索或复制这些目录下的文件。标记 `allowWrite` 的条目属于要在那里刷新登录的 CLI，这些目录同时对 sandbox 里的命令可写，轮换后的 token 才能存回去。声明文件所在的 `~/.config/agent-guard` 不能出现在任何 sandbox 写入路径里，否则 sandbox 里运行的代码能改掉它。Claude Code 的设置不用 `Read` deny 保护凭据文件，因为 Claude Code 会把这类规则并入 sandbox，作用到每个 sandbox 里的进程；agent 自己的读取由 guard 拦截，sandbox 里运行的程序能读这些文件。
+
+command sandbox 和 guard 防止 agent 因失误或听从读到的内容里植入的指令而损坏机器或泄露凭据，挡不住有意绕过它们的 agent；那需要单独的账号或机器，而 agent 要用用户自己已登录的 CLI、工具链和 checkout。
 
 guard 的规则、解析器和测试归 agent-guard 包。本仓库拥有 [`dot_ignore`](../dot_ignore)，其中的 `/Library/` 条目让在它上层的大范围搜索不去遍历那棵目录树。
 
@@ -226,7 +236,7 @@ Claude Code 的 `auto` 模式下，skill 的 `allowed-tools` 让这个 skill 那
 
 加密文件用 GPG，私钥在 YubiKey 上，`.chezmoi.toml.tmpl` 只写本机的收件人。上游的加密文件本仓库解不开，所以都是 `skip`。
 
-agent 可以读 `~/.ssh` 顶层的客户端配置（`config`、`config.*`）、公钥、`allowed_signers` 和 `known_hosts`，这个目录下的其他文件都不能读。Claude 的 sandbox 按目录执行这份清单，所以部署在那里的私钥不需要命名约定，也不需要逐个规则。Codex 的 sandbox 只重新放行 ssh 和 Git 签名验证需要的具体文件，所以在那个 sandbox 里公钥也读不到。
+agent 可以读 `~/.ssh` 顶层的客户端配置（`config`、`config.*`）、公钥、`allowed_signers` 和 `known_hosts`，这个目录下的其他文件都不能读。agent guard 和 Claude 的 sandbox 按目录执行这份清单，所以部署在那里的私钥不需要命名约定，也不需要逐个规则。
 
 ### Git 身份和签名
 
