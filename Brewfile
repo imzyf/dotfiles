@@ -110,6 +110,8 @@ cask "font-inconsolata-lgc-nerd-font"
 cask "fork"
 # Web browser
 cask "google-chrome"
+# Web browser that agents drive, a separate app from the personal Chrome
+cask "google-chrome@beta"
 # Free and open-source media player
 cask "iina"
 # Tool to optimise images to a smaller size
