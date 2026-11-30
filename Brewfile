@@ -68,6 +68,8 @@ brew "steipete/tap/oracle", trusted: true
 brew "pinentry-mac"
 # Pluggable multi-language version manager
 brew "proto"
+# CLI companion with 200+ commands across 33+ Datadog products
+brew "pup"
 # Restore Rex sessions and their coding agent conversations after the server stops
 brew "entwining/tap/rexume", trusted: true
 # Search tool like grep and The Silver Searcher
