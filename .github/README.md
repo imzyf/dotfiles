@@ -8,4 +8,4 @@
 
 ## 致谢
 
-特别感谢 [liby/dotfiles](https://github.com/liby/dotfiles)，这里大部分文件沿用它的版本，并用 [`upstream-sync`](upstream-sync/) 持续同步。
+特别感谢 [liby/dotfiles](https://github.com/liby/dotfiles)，这里大部分文件沿用它的版本。本仓库没有 fork，而是把它的 `main` 镜像成 `upstream` 分支，再用 [`upstream-sync` 脚本](upstream-sync/)把新 commit 逐个处理后合进 `main`。
