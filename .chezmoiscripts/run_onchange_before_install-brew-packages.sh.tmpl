@@ -1,3 +1,3 @@
-{{- /* Brewfile reads the upstream copy at run time, so hash that copy too to rerun brew bundle when it changes. */ -}}
 {{ includeTemplate "chezmoi/upstream.run_onchange_before_install-brew-packages.sh.tmpl" . -}}
+{{- /* Brewfile 运行时才读取上游副本，所以也嵌入副本的 hash，让副本变化时重新运行 brew bundle。 */ -}}
 # Upstream Brewfile hash: {{ include ".chezmoitemplates/homebrew/upstream.Brewfile" | sha256sum }}

@@ -1,10 +1,2 @@
-{{- /*
-===============================================================================
-LOCAL OVERRIDE OF UPSTREAM .chezmoitemplates/claude/settings.json
-Upstream copy: .chezmoitemplates/claude/upstream.settings.json
-Merged into live settings by dot_claude/modify_private_settings.json.
-===============================================================================
-*/ -}}
-
 {{- $settings := includeTemplate "claude/upstream.settings.json" . | fromJson -}}
 {{ toPrettyJson $settings }}

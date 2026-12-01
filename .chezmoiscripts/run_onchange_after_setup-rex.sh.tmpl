@@ -1,17 +1,11 @@
-{{- /*
-===============================================================================
-LOCAL OVERRIDE OF UPSTREAM .chezmoiscripts/run_onchange_after_setup-rex.sh
-Upstream copy: .chezmoitemplates/chezmoi/upstream.run_onchange_after_setup-rex.sh
-===============================================================================
-*/ -}}
 {{- $upstream := includeTemplate "chezmoi/upstream.run_onchange_after_setup-rex.sh" . -}}
-{{- /* Leave these settings at Rex's defaults; each removal fails once upstream stops writing the key, together with any comment directly above it. */ -}}
+{{- /* 让这些设置保持 Rex 的默认值：删掉上游写入它们的那一行，连同紧挨在上面的注释；上游不再写某个 key 时报错。 */ -}}
 {{- range list "Workspace.playsProgramActivitySounds" "Workspace.showsProgramActivityDockBadge" "Workspace.terminalCellHeightPercent" "Workspace.terminalCopyAnimation" "Workspace.terminalPaddingColor" "Workspace.terminalSelectionRoundedCorners" -}}
 {{-   $write := printf `(?m)^(#.*\n)*defaults write \$domain %s .*\n` (regexQuoteMeta .) -}}
 {{-   if not (regexMatch $write $upstream) }}{{ fail (printf "chezmoi/upstream.run_onchange_after_setup-rex.sh no longer writes %s; update the override in .chezmoiscripts/run_onchange_after_setup-rex.sh.tmpl" .) }}{{ end -}}
 {{-   $upstream = regexReplaceAll $write $upstream "" -}}
 {{- end -}}
-{{- /* Write the local values after upstream's so they win, and before the reopen notice. */ -}}
+{{- /* 本地的值写在上游的值后面，这样本地的值生效；同时写在提示重新打开 app 的那段前面。 */ -}}
 {{- $notice := "\nif [[ -n $(lsappinfo find bundleid=$domain) ]]; then\n" -}}
 {{- $parts := splitList $notice $upstream -}}
 {{- if ne (len $parts) 2 }}{{ fail "chezmoi/upstream.run_onchange_after_setup-rex.sh no longer contains exactly one reopen notice; update the override in .chezmoiscripts/run_onchange_after_setup-rex.sh.tmpl" }}{{ end -}}

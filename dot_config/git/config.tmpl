@@ -1,10 +1,5 @@
-{{- /*
-===============================================================================
-LOCAL OVERRIDE OF UPSTREAM dot_config/git/config
-Upstream copy: .chezmoitemplates/git/upstream.config
-===============================================================================
-*/ -}}
 {{- $upstream := includeTemplate "git/upstream.config.tmpl" . -}}
+{{- /* 去掉上游结尾的 include，换成本地的 [user]、alias 和 include 规则；上游结尾不再是这组 include 时报错。 */ -}}
 {{- if not (regexMatch `(?s)\n\[include\]\n\s+path = github\.config\n+\[includeIf "gitdir:~/Code/GitLab/"\]\n\s+path = gitlab\.config\n+\[includeIf "gitdir:~/Code/"\]\n\s+path = performance\.config\n\z` $upstream) }}{{ fail "git/upstream.config no longer ends with the expected include block; update the override in dot_config/git/config.tmpl" }}{{ end -}}
 {{ regexReplaceAllLiteral `(?s)\n\[include\].*\z` $upstream "" }}
 [user]

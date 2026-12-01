@@ -1,11 +1,5 @@
-{{- /*
-===============================================================================
-LOCAL OVERRIDE OF UPSTREAM private_dot_ssh/private_config
-Upstream copy: .chezmoitemplates/ssh/upstream.private_config
-===============================================================================
-*/ -}}
 {{- $upstream := includeTemplate "ssh/upstream.private_config" . -}}
-{{- /* Include this repository's encrypted host list instead of upstream's; require exactly one upstream include before replacing it. */ -}}
+{{- /* 引入本仓库加密的 host 列表，代替上游的那份；上游必须恰好有一处这样的 include，才替换。 */ -}}
 {{- $include := "Include config.vmiss\n" -}}
 {{- if ne (len (splitList $include $upstream)) 2 }}{{ fail "ssh/upstream.private_config no longer contains exactly one `Include config.vmiss`; update the override in private_dot_ssh/private_config.tmpl" }}{{ end -}}
 {{ replace $include "Include config.vps\n" $upstream }}

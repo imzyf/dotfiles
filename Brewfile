@@ -1,4 +1,3 @@
-# Upstream copy: .chezmoitemplates/homebrew/upstream.Brewfile
 upstream_brewfile = File.join(__dir__, ".chezmoitemplates/homebrew/upstream.Brewfile")
 instance_eval(File.read(upstream_brewfile), upstream_brewfile)
 

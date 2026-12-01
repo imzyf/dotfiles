@@ -1,11 +1,5 @@
-{{- /*
-===============================================================================
-LOCAL OVERRIDE OF UPSTREAM dot_zshrc
-Upstream copy: .chezmoitemplates/zsh/upstream.dot_zshrc
-===============================================================================
-*/ -}}
 {{- $upstream := includeTemplate "zsh/upstream.dot_zshrc" . -}}
-{{- /* Initialize zoxide with cd instead of upstream's default z; require exactly one upstream init before replacing it. */ -}}
+{{- /* 用 cd 代替上游默认的 z 来初始化 zoxide；上游必须恰好有一处这样的 init，才替换。 */ -}}
 {{- $zoxide := `eval "$(zoxide init zsh)"` -}}
 {{- if ne (len (splitList $zoxide $upstream)) 2 }}{{ fail "zsh/upstream.dot_zshrc no longer contains exactly one plain zoxide init; update the override in dot_zshrc.tmpl" }}{{ end -}}
 {{ replace $zoxide `eval "$(zoxide init zsh --cmd cd)"` $upstream }}
