@@ -50,9 +50,12 @@ follow     private_dot_pi/**
 follow     private_Library/**
 follow     private_dot_cache/private_codex-tmp/.keep
 
-# 继承后调整：上游文件按 > 复制到 upstream.* 副本，由本地模板引入副本再修改。
+# 继承后调整：上游文件按 > 复制到 upstream.* 副本，由本地覆盖层引入副本再修改。
+# 覆盖层不能是模板时，用 = 写明它的路径。
 # 这一段要放在「跟随」段后面，覆盖那里的通配规则。
 follow     .chezmoiexternal.toml                                  > .chezmoitemplates/chezmoi/upstream.chezmoiexternal.toml
+follow     .chezmoiscripts/run_onchange_before_install-brew-packages.sh.tmpl > .chezmoitemplates/chezmoi/upstream.run_onchange_before_install-brew-packages.sh.tmpl
+follow     Brewfile                                               > .chezmoitemplates/homebrew/upstream.Brewfile = Brewfile
 follow     .chezmoitemplates/claude/settings.json                 > .chezmoitemplates/claude/upstream.settings.json
 follow     .chezmoitemplates/git/github.config                    > .chezmoitemplates/git/upstream.github.config
 follow     dot_config/git/config.tmpl                             > .chezmoitemplates/git/upstream.config.tmpl
@@ -67,7 +70,6 @@ own        .github/CONCEPTS.md
 own        .github/README.md
 own        .github/SETUP.md
 own        AGENTS.md
-own        Brewfile
 own        dot_claude/CLAUDE.md.tmpl
 own        dot_codex/AGENTS.md.tmpl
 own        private_dot_pi/private_agent/private_AGENTS.md.tmpl

@@ -2,7 +2,7 @@
 
 ## 与上游的关系
 
-本仓库以 [liby/dotfiles](https://github.com/liby/dotfiles) 为基础。[`upstream-sync/rules`](upstream-sync/rules) 按上游路径给每个文件定一种处理方式：`follow` 的文件整份接受上游改动，`own` 的文件由本仓库维护，`watch` 的文件不进入本仓库、上游改动只用来学习，`skip` 的文件本仓库不需要。上游没有这个路径的本地文件用 `local` 按本地路径登记；引入 `upstream.*` 副本再修改的本地模板用上游文件的路径，上游文件不是模板时再加 `.tmpl` 后缀，由 `follow` 的 `>` 映射隐含登记。上游以后用到这些路径时，改动不会写进来。上游改动由 [`upstream-sync`](upstream-sync/) 整理成工单，逐个 commit 决定后才合并进 `main`，所以跟随的文件停在最后一次处理到的上游 commit。本仓库不运行 Renovate，`.github/dev-tools` 里的版本和 `.chezmoiexternal.toml` 里固定的 commit 也随工单从上游进来。
+本仓库以 [liby/dotfiles](https://github.com/liby/dotfiles) 为基础。[`upstream-sync/rules`](upstream-sync/rules) 按上游路径给每个文件定一种处理方式：`follow` 的文件整份接受上游改动，`own` 的文件由本仓库维护，`watch` 的文件不进入本仓库、上游改动只用来学习，`skip` 的文件本仓库不需要。上游没有这个路径的本地文件用 `local` 按本地路径登记；引入 `upstream.*` 副本再修改的本地覆盖层由 `follow` 的 `>` 映射隐含登记：覆盖层一般是模板，用上游文件的路径，上游文件不是模板时再加 `.tmpl` 后缀；不能用模板的覆盖层由规则末尾的 `= 覆盖层` 写明。上游以后用到这些路径时，改动不会写进来。上游改动由 [`upstream-sync`](upstream-sync/) 整理成工单，逐个 commit 决定后才合并进 `main`，所以跟随的文件停在最后一次处理到的上游 commit。本仓库不运行 Renovate，`.github/dev-tools` 里的版本和 `.chezmoiexternal.toml` 里固定的 commit 也随工单从上游进来。
 
 跟随的文件需要本地改动时用覆盖层：上游文件复制成 `.chezmoitemplates/` 下的 `upstream.*` 副本，本地模板用 `includeTemplate` 引入副本，只叠加差异。叠加的改动依赖副本里的某段内容，例如一行 `zoxide init` 或结尾的一组 include；上游改掉这段内容时，本地模板用 `fail` 让渲染报错，不让改动静默失效。哪些上游文件有 `upstream.*` 副本，以 [rules](upstream-sync/rules) 里带 `>` 的规则为准；本地文件不一定引入副本。
 
@@ -46,7 +46,7 @@ chezmoi apply "$HOME/.chezmoiscripts/setup-gitconfig.sh"
 - 运行时（通过 proto 管理的 `node`、`bun`、`pnpm`、`go`，以及通过 rustup 管理的 Rust）由各自的管理器解析，不固定版本，也没有等待期。`oracle` 和 `ctx7` 的 formula 会拉入 Homebrew 的 `node`（`oracle` 还有 `pnpm`），本仓库的 `Brewfile` 还装了 Homebrew 的 `go`。它们在 `PATH` 上排在 proto 的 shim 后面，不是运行时渠道，所以这些 CLI 用的是本仓库不固定版本的 Node。
 - GUI 和日常 app 是 `Brewfile` 里的 cask，只在 App Store 上架的 app 是 `mas` 条目。
 
-`Brewfile` 由本仓库维护。它保留上游的命令行工具、agent 相关工具和 `entwining/tap` 里的工具，去掉本机不用的 app 和服务 CLI，例如 Resend 和 Inngest 的 CLI，再加上自己的 app 和 PHP、Composer 等开发工具。
+上游的 `Brewfile` 映射到 [`upstream.Brewfile`](../.chezmoitemplates/homebrew/upstream.Brewfile) 副本。`brew bundle` 直接读取源目录里的 [`Brewfile`](../Brewfile)，不经过 chezmoi 渲染，所以本地覆盖层用 Brewfile 本身的 Ruby 写：先执行副本，去掉本机不用的 app 和服务 CLI，例如 Resend 和 Inngest 的 CLI，再加上自己的 app 和 PHP、Composer 等开发工具。副本里没有要去掉的条目时，`brew bundle` 报错。这个覆盖层只能叫 `Brewfile`，规则用 `= Brewfile` 写明它。上游的安装脚本只嵌入本地 `Brewfile` 的 hash，副本更新时不会重跑，所以它也映射到[副本](../.chezmoitemplates/chezmoi/upstream.run_onchange_before_install-brew-packages.sh.tmpl)，本地的[安装脚本](../.chezmoiscripts/run_onchange_before_install-brew-packages.sh.tmpl)引入这个副本，再嵌入 `upstream.Brewfile` 的 hash。
 
 Brewfile 安装脚本用 [`brew bundle --no-upgrade`](https://docs.brew.sh/Manpage#bundle-subcommand) 把安装和升级分开。formula 和 cask 的升级归 unattended-upgrades job，App Store 的更新偏好留在本机。
 

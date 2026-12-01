@@ -53,6 +53,11 @@ class ParseTest(unittest.TestCase):
 
     def test_arrow_needs_literal_path(self):
         self.assertIn("literal path", self.errors("follow a/** > b\n")[0])
+        self.assertIn("literal path", self.errors("follow a > b = c/*\n")[0])
+
+    def test_overlay_needs_arrow(self):
+        self.assertIn("LOCAL_PATH [= OVERLAY]", self.errors("follow a = c\n")[0])
+        self.assertIn("LOCAL_PATH [= OVERLAY]", self.errors("follow a > b c d\n")[0])
 
     def test_base_must_appear_once(self):
         self.assertIn("found 0", rules.parse("follow a\n")[1][0])
@@ -112,6 +117,10 @@ class ClassifyTest(unittest.TestCase):
         parsed, _ = rules.parse("base a\nfollow **\nfollow dot_zshrc > copy\n")
         c = rules.classify(parsed, "dot_zshrc.tmpl")
         self.assertEqual((c.kind, c.rule.line, c.rule.pattern), ("local", 3, "dot_zshrc.tmpl"))
+
+    def test_named_overlay_replaces_implied_template(self):
+        parsed, _ = rules.parse("base a\nfollow Brewfile > copy = Brewfile\n")
+        self.assertEqual([r.pattern for r in parsed.registered()], ["Brewfile"])
 
     def test_mapped_template_implies_same_path(self):
         parsed, _ = rules.parse("base a\nfollow x.tmpl > c1\nfollow .chezmoitemplates/s.json > c2\n")

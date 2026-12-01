@@ -1,0 +1,56 @@
+#!/bin/zsh
+set -euo pipefail
+
+source "$CHEZMOI_SOURCE_DIR/.chezmoiscripts/.lib/step.zsh"
+
+# Brewfile hash: {{ include "Brewfile" | sha256sum }}
+
+if [[ ! -x /opt/homebrew/bin/brew ]]; then
+  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+  /opt/homebrew/bin/brew analytics off
+fi
+
+eval "$(/opt/homebrew/bin/brew shellenv)"
+
+brewfile="{{ .chezmoi.sourceDir }}/Brewfile"
+
+# mas derives its catalog region from macOS, which can differ from the signed-in US App Store.
+# Keep that catalog on the US store only while installing the Brewfile's apps.
+# https://github.com/mas-cli/mas/blob/ed676787f0a0a26e23a10548eb841bc15411fa52/Sources/mas/Controllers/ITunesSearchAppStoreSearcher.swift#L18-L23
+current_locale=$(defaults read NSGlobalDomain AppleLocale 2>/dev/null || true)
+restore_locale() {
+  local exit_status=$1
+  trap - EXIT
+  if [[ -n "$current_locale" ]]; then
+    defaults write NSGlobalDomain AppleLocale -string "$current_locale"
+  fi
+  exit "$exit_status"
+}
+trap 'restore_locale $?' EXIT
+
+if [[ -n "$current_locale" ]]; then
+  defaults write NSGlobalDomain AppleLocale -string en_US
+fi
+
+# A transient brew bundle failure would abort the whole apply.
+attempt=1
+# Upgrades are left to the owners in CONCEPTS.md: a `mas upgrade` here would need sudo and
+# make the App Store ask to quit each running app it updates.
+until brew bundle --no-upgrade --file="$brewfile"; do
+  (( attempt++ < 3 )) || exit 1
+  print -u2 -r -- "$step_yellow!$step_reset brew bundle failed; retrying in 10 seconds (attempt $attempt of 3)"
+  sleep 10
+done
+
+# Approval of the CLI does not cover its helper executables or carry over on upgrade.
+if [ -d /opt/homebrew/Caskroom/codex ]; then
+  xattr -dr com.apple.quarantine /opt/homebrew/Caskroom/codex
+fi
+
+# Maskey is signed ad hoc and not notarized, so Gatekeeper blocks the copy Homebrew downloaded; the
+# app replaces itself with later releases. The Maskey service that mk setup installs serves sandboxed
+# mk calls, Bitwarden stores, and mk grant.
+xattr -dr com.apple.quarantine /Applications/Maskey.app
+step /opt/homebrew/bin/mk setup
+step /opt/homebrew/bin/mk skill install
+step /opt/homebrew/bin/sessidx skill install

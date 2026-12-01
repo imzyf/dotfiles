@@ -36,12 +36,12 @@
 # 起点：第一个纳入新流程的上游 commit 之前的位置
 base       2e8b1f355
 
-# 处理方式  上游路径模式                                   [> 本地路径]
+# 处理方式  上游路径模式                                   [> 本地路径 [= 覆盖层]]
 follow     .chezmoiscripts/**
 own        .chezmoiscripts/run_onchange_after_setup-macos-defaults.sh.tmpl
 follow     dot_zshrc                                      > .chezmoitemplates/zsh/upstream.dot_zshrc
 follow     .chezmoitemplates/claude/settings.json         > .chezmoitemplates/claude/upstream.settings.json
-own        Brewfile
+own        AGENTS.md
 watch      dot_agents/skills/oracle/**
 skip       **/encrypted_*
 skip       **/*.test.*
@@ -56,10 +56,11 @@ local      dot_zsh/lib/**
 - 模式语法沿用现在清单的规则：`*` 只匹配一级路径，`**` 匹配零级或多级目录。
 - 同一个文件匹配多条处理方式规则时，后面的规则生效，和 `.gitignore` 的习惯一样。
 - `> 本地路径` 只用于跟随的文件，`>` 前面必须是单个路径，不能用通配符，表示上游文件复制到这个本地路径，而不是原来的路径。
+- `= 覆盖层` 只能跟在 `> 本地路径` 后面，也必须是单个路径，写明引入副本的本地文件（3.2）。
 - `local` 登记上游没有这个路径的本地文件（R3）。模式匹配本地路径，不是上游路径，也不参与「后面的规则生效」：上游文件要落到的本地路径（跟随的文件按 `>` 映射后的路径，其他文件按原路径）被登记时，不管处理方式规则怎么写，都不应用，prepared message 的 `Not applied` 里标为 `local`。
 - 默认带两条 `skip`：上游的加密文件本项目解不开（C4），上游的测试不重复运行。
 - 准备任务每次运行先校验规则文件，处理会话改过规则文件以后也要校验，再提交。以下情况是错误，准备任务停下来报错，不猜测用户的意思：
-  - 关键字不是 `base`、`follow`、`own`、`watch`、`skip`、`local` 之一，或者字段数不对；`>` 用在 `follow` 以外的规则上；路径里有空格。
+  - 关键字不是 `base`、`follow`、`own`、`watch`、`skip`、`local` 之一，或者字段数不对；`>` 用在 `follow` 以外的规则上；`=` 不在 `> 本地路径` 后面；路径里有空格。
   - `base` 不是正好一行，或者这个 commit 不在镜像分支上。
   - `>` 后面的本地路径不存在。
 - 以下情况不算错误，写进报告提醒用户：
@@ -75,10 +76,11 @@ local      dot_zsh/lib/**
 
 继承后调整对应 R4：本地使用上游的某个文件，只做少量修改，上游更新时继承的部分跟着更新，修改的部分保留。以 `follow dot_zshrc > .chezmoitemplates/zsh/upstream.dot_zshrc` 为例：
 
-- 上游文件复制到 `>` 后面的副本，放在 `.chezmoitemplates/` 下，文件名加 `upstream.` 前缀。chezmoi 不部署 `.chezmoitemplates/` 里的文件，所以副本只供本地模板引入。副本和其他跟随文件一样，整份接受上游改动，不能手改。
+- 上游文件复制到 `>` 后面的副本，放在 `.chezmoitemplates/` 下，文件名加 `upstream.` 前缀。chezmoi 不部署 `.chezmoitemplates/` 里的文件，所以副本只供本地覆盖层引入。副本和其他跟随文件一样，整份接受上游改动，不能手改。
 - 本地模板用 `includeTemplate` 引入副本，只叠加必要的修改。修改依赖副本里的某段内容时，先检查这段内容还在，不在就用 `fail` 报错，上游结构变化不会让修改悄悄失效。
 - 本地模板部署到上游文件原来的目标。上游文件本来就按模板渲染时（文件名带 `.tmpl`，或者放在 `.chezmoitemplates/` 下），本地模板直接用这个路径，比如 `.chezmoitemplates/claude/settings.json`。上游文件不是模板时，本地模板要加 `.tmpl` 后缀才能引入副本，比如 `dot_zshrc.tmpl`；chezmoi 部署时去掉这个后缀，目标还是 `~/.zshrc`。
-- `follow X > 副本` 隐含登记本地模板，不用另写：第一种情况登记本地的 `X`，第二种情况登记本地的 `X.tmpl`，效果和一条 `local` 规则相同。第二种情况下上游没有 `X.tmpl` 这个路径。
+- 有的上游文件不经过 chezmoi 渲染，由别的程序直接读取源目录里的这个路径，比如安装脚本交给 `brew bundle` 的 `Brewfile`。这时覆盖层不能是模板，只能留在原路径上，用文件自己的格式引入副本，规则用 `= 覆盖层` 写明：`follow Brewfile > .chezmoitemplates/homebrew/upstream.Brewfile = Brewfile`。
+- `follow X > 副本` 隐含登记本地覆盖层，不用另写：写了 `= 覆盖层` 时登记它；否则上游文件本来就是模板时登记本地的 `X`，不是模板时登记本地的 `X.tmpl`。效果和一条 `local` 规则相同。上游的 `X` 已经映射到副本，`X.tmpl` 上游也没有，所以这些路径不会和上游冲突。
 - 带 `>` 的规则通常也被前面的通配 `follow` 规则匹配，比如 `.chezmoitemplates/claude/settings.json` 也匹配 `follow .chezmoitemplates/**`。按「后面的规则生效」，带 `>` 的规则要写在这些通配规则后面，否则上游文件会直接写到本地模板的路径上。
 
 ### 3.3 改变处理方式

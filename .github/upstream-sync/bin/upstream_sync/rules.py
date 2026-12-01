@@ -17,6 +17,7 @@ class Rule:
     kind: str
     pattern: str
     dest: str | None = None
+    overlay: str | None = None  # `= 覆盖层` 写明的本地覆盖层；None 时按 registered() 的默认路径
 
 
 @dataclass
@@ -26,12 +27,16 @@ class Rules:
     local: list[Rule] = field(default_factory=list)  # local 规则，模式匹配本地路径，不是上游路径
 
     def registered(self) -> list[Rule]:
-        """local 规则，加上每条 `follow X > 副本` 隐含的本地模板。
+        """local 规则，加上每条 `follow X > 副本` 隐含的本地覆盖层。
 
-        本地模板引入副本再修改，部署到上游 X 的目标，所以不用另外登记。X 本来就按模板渲染时，
-        本地模板就是 X；否则是加了 chezmoi .tmpl 后缀的 X.tmpl。
+        覆盖层引入副本再修改，代替上游 X，所以不用另外登记。规则用 `= 覆盖层` 写明时就是它；否则 X 本来
+        就按模板渲染时是 X，不是模板时是加了 chezmoi .tmpl 后缀的 X.tmpl。
         """
-        implied = [Rule(r.line, "local", r.pattern if is_template(r.pattern) else r.pattern + ".tmpl") for r in self.handling if r.dest]
+        implied = [
+            Rule(r.line, "local", r.overlay or (r.pattern if is_template(r.pattern) else r.pattern + ".tmpl"))
+            for r in self.handling
+            if r.dest
+        ]
         return self.local + implied
 
 
@@ -67,16 +72,17 @@ def parse(text: str) -> tuple[Rules, list[str]]:
         elif kind in HANDLING:
             if len(fields) == 2:
                 rules.handling.append(Rule(number, kind, fields[1]))
-            elif len(fields) == 4 and fields[2] == ">":
+            elif len(fields) in (4, 6) and fields[2] == ">" and (len(fields) == 4 or fields[4] == "="):
+                overlay = fields[5] if len(fields) == 6 else None
                 if kind != "follow":
                     errors.append(f"line {number}: '>' is only allowed on follow rules")
-                elif GLOB_CHARS & set(fields[1]):
-                    errors.append(f"line {number}: a pattern with '>' must be a literal path")
+                elif GLOB_CHARS & set(fields[1]) or (overlay and GLOB_CHARS & set(overlay)):
+                    errors.append(f"line {number}: the paths of a '>' rule must be literal paths")
                 else:
-                    rules.handling.append(Rule(number, kind, fields[1], dest=fields[3]))
+                    rules.handling.append(Rule(number, kind, fields[1], dest=fields[3], overlay=overlay))
             else:
                 errors.append(
-                    f"line {number}: expected '{kind} PATTERN' or 'follow PATH > LOCAL_PATH' "
+                    f"line {number}: expected '{kind} PATTERN' or 'follow PATH > LOCAL_PATH [= OVERLAY]' "
                     "(paths cannot contain spaces)"
                 )
         elif kind in REGISTERED:
