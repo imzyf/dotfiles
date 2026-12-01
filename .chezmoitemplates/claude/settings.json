@@ -1,2 +1,1 @@
-{{- $settings := includeTemplate "claude/upstream.settings.json" . | fromJson -}}
-{{ toPrettyJson $settings }}
+{{- includeTemplate "claude/upstream.settings.json" . -}}
