@@ -1,6 +1,6 @@
 {{- $upstream := includeTemplate "chezmoi/upstream.run_onchange_after_setup-rex.sh" . -}}
 {{- /* 让这些设置保持 Rex 的默认值：删掉上游写入它们的那一行，连同紧挨在上面的注释；上游不再写某个 key 时报错。 */ -}}
-{{- range list "Workspace.playsProgramActivitySounds" "Workspace.showsProgramActivityDockBadge" "Workspace.terminalCellHeightPercent" "Workspace.terminalCopyAnimation" "Workspace.terminalPaddingColor" "Workspace.terminalSelectionRoundedCorners" -}}
+{{- range list "Workspace.paneDensity" "Workspace.playsProgramActivitySounds" "Workspace.showsProgramActivityDockBadge" "Workspace.terminalCellHeightPercent" "Workspace.terminalCopyAnimation" "Workspace.terminalFallbackFontNames" "Workspace.terminalFontName" "Workspace.terminalPaddingColor" "Workspace.terminalSelectionRoundedCorners" -}}
 {{-   $write := printf `(?m)^(#.*\n)*defaults write \$domain %s .*\n` (regexQuoteMeta .) -}}
 {{-   if not (regexMatch $write $upstream) }}{{ fail (printf "chezmoi/upstream.run_onchange_after_setup-rex.sh no longer writes %s; update the override in .chezmoiscripts/run_onchange_after_setup-rex.sh.tmpl" .) }}{{ end -}}
 {{-   $upstream = regexReplaceAll $write $upstream "" -}}
