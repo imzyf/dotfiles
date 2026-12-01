@@ -140,7 +140,7 @@ glab 从 `~/.config/glab-cli` 读配置，由 `~/.zshenv` 用 `GLAB_CONFIG_DIR` 
 
 ### Claude Code 配置
 
-上游把 Claude Code 设置、sandbox 和集成的决定写在 `.claude/rules/claude-code-settings.md`，本仓库只观察这个文件，不部署。
+Claude Code 设置、sandbox 和集成的决定写在 [`.claude/rules/claude-code-settings.md`](../.claude/rules/claude-code-settings.md)，只在编辑 Claude 相关源文件时加载。它是本仓库按本地配置完整重写的中文版；上游的同名文件跟随到 [`upstream.claude-code-settings.md`](../.chezmoitemplates/claude/upstream.claude-code-settings.md)，放在 Claude Code 不读取的目录里，上游改了它时，把改动移植到本地版本。
 
 `~/.claude/settings.json` 由 [modifier](../dot_claude/modify_private_settings.json) 合并[设置片段](../.chezmoitemplates/claude/settings.json)，片段是覆盖层，本地改动叠加在这里。
 

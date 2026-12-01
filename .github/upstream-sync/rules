@@ -39,6 +39,7 @@ follow     dot_ignore
 follow     dot_local/bin/executable_chrome-agent
 follow     dot_local/bin/executable_open
 follow     dot_local/bin/executable_rust-analyzer
+follow     dot_local/bin/executable_snow
 follow     dot_local/share/claude-launcher/**
 follow     dot_proto/**
 follow     dot_zprofile
@@ -48,7 +49,7 @@ follow     modify_private_dot_claude.json
 follow     private_dot_oracle/**
 follow     private_dot_pi/**
 follow     private_Library/**
-follow     private_dot_cache/private_codex-tmp/.keep
+follow     private_dot_cache/private_codex-tmp/**
 
 # 继承后调整：上游文件按 > 复制到 upstream.* 副本，由本地覆盖层引入副本再修改。
 # 覆盖层不能是模板时，用 = 写明它的路径。
@@ -59,6 +60,7 @@ follow     .chezmoiscripts/run_onchange_before_install-brew-packages.sh.tmpl > .
 follow     Brewfile                                               > .chezmoitemplates/homebrew/upstream.Brewfile = Brewfile
 follow     .chezmoitemplates/claude/settings.json                 > .chezmoitemplates/claude/upstream.settings.json
 follow     .chezmoitemplates/git/github.config                    > .chezmoitemplates/git/upstream.github.config
+follow     .claude/rules/claude-code-settings.md                  > .chezmoitemplates/claude/upstream.claude-code-settings.md = .claude/rules/claude-code-settings.md
 follow     dot_config/git/config.tmpl                             > .chezmoitemplates/git/upstream.config.tmpl
 follow     dot_zshrc                                              > .chezmoitemplates/zsh/upstream.dot_zshrc
 follow     private_dot_ssh/private_config                         > .chezmoitemplates/ssh/upstream.private_config
@@ -88,25 +90,23 @@ local      private_dot_ssh/encrypted_config.vps.asc
 # 观察学习
 watch      .chezmoiscripts/run_after_check-skill-versions.sh.tmpl
 watch      .chezmoiscripts/run_after_setup-macos-notifications.py
-watch      .chezmoiscripts/run_once_before_setup-case-sensitive-volume.py
-watch      .chezmoiscripts/run_onchange_after_import-input-source-pro.sh.tmpl
+watch      .chezmoiscripts/run_after_setup-npm-registry.sh.tmpl
 watch      .chezmoiscripts/run_onchange_after_reload-rex-config.sh.tmpl
 watch      .chezmoiscripts/run_onchange_after_setup-apps.sh
-watch      .chezmoitemplates/input-source-pro/**
-watch      .claude/rules/claude-code-settings.md
 watch      .github/renovate.json
+watch      .github/tests/**
 watch      .github/workflows/**
 watch      dot_config/rex/**
 watch      dot_local/bin/executable_setup-rex
-watch      dot_local/bin/executable_snow
+watch      **/*.test.*
 
 # 不需要
-skip       .chezmoiscripts/run_after_setup-npm-registry.sh.tmpl
 skip       .chezmoiscripts/run_onchange_after_deploy-rime.sh.tmpl
+skip       .chezmoiscripts/run_onchange_after_import-input-source-pro.sh.tmpl
+skip       .chezmoiscripts/run_once_before_setup-case-sensitive-volume.py
 skip       .chezmoitemplates/codex/global-state.json
+skip       .chezmoitemplates/input-source-pro/**
 skip       .github/README_CN.md
-skip       .github/tests/**
 skip       private_Library/Rime/**
 skip       dot_codex/modify_dot_codex-global-state.json
 skip       **/encrypted_*
-skip       **/*.test.*
