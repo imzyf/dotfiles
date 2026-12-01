@@ -11,11 +11,21 @@ answers() {
 }
 
 if ! answers; then
+  profile="$HOME/Library/Application Support/chrome-agent"
+  # Any local process that reaches the port can autofill a saved password into a page and read it back, so this
+  # profile offers to save none.
+  prefs="$profile/Default/Preferences"
+  mkdir -p "${prefs:h}"
+  if [[ -s $prefs ]]; then
+    jq '.credentials_enable_service = false' "$prefs" >"$prefs.new" && mv "$prefs.new" "$prefs"
+  else
+    print '{"credentials_enable_service": false}' >"$prefs"
+  fi
   # open hands the browser to launchd, so it outlives the MCP server that started it: Pi kills a stopped server's whole process group.
   # Chrome ignores --remote-debugging-port on its default data directory, hence the separate one.
   # Chrome brings itself to the front when it opens its first window, even under open -g, so it starts without one.
   open -g -a 'Google Chrome Beta' --args \
-    --user-data-dir="$HOME/Library/Application Support/chrome-agent" \
+    --user-data-dir="$profile" \
     --remote-debugging-port="$port" \
     --no-first-run --no-default-browser-check --no-startup-window
   for _ in {1..50}; do

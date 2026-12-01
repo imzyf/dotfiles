@@ -57,4 +57,6 @@ chezmoi init --apply imzyf
 
 更新已有的 Mac 时，查看这台机器上次 apply 之后的 commit，找出废弃的路径和字段。删除前先看它们的当前内容，保留仍然需要的本地改动。应用新的源文件[不会清理所有废弃配置](CONCEPTS.md#配置归属)，`chezmoi status` 为空也一样。
 
+同样在这些 commit 里找出[配置新 Mac](#配置新-mac)新加的一次性步骤，比如登录或某个 setup 命令，在这台机器上补做：应用源文件不会执行这些步骤。
+
 `.chezmoi.toml.tmpl` 有变化时，先运行 [`chezmoi init`](https://www.chezmoi.io/reference/commands/init/) 重新生成本机配置，再 apply。
