@@ -14,7 +14,7 @@ from typing import Iterator
 from . import rules as rules_mod
 from .gitcmd import GitError, entry, git, rev, succeeds
 
-RULES_PATH = ".github/upstream-sync/rules"
+RULES_PATH = ".github/upstream-sync/rules.conf"
 ZERO_OID = "0" * 40
 
 

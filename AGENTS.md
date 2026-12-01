@@ -4,7 +4,7 @@
 
 ## 上游同步与本地改造
 
-本项目以 [liby/dotfiles](https://github.com/liby/dotfiles) 为基础。[`.github/upstream-sync/rules`](.github/upstream-sync/rules) 按上游路径规定每个文件的处理方式，同一文件匹配多条规则时后面的生效。修改上游也有的文件前，先找到它的规则：
+本项目以 [liby/dotfiles](https://github.com/liby/dotfiles) 为基础。[`.github/upstream-sync/rules.conf`](.github/upstream-sync/rules.conf) 按上游路径规定每个文件的处理方式，同一文件匹配多条规则时后面的生效。修改上游也有的文件前，先找到它的规则：
 
 - `follow`：本地只整份接受上游改动，不得手改，包括 `>` 映射出的 `upstream.*` 副本。本地定制写在另行维护的本地文件里；格式允许时，本地文件引入副本，只叠加必要改动，上游结构变化使改动落空时用 `fail` 报错。各文件的覆盖方式不同，编辑前核对实际映射和消费者。要定制一个还没有副本的跟随文件，先把规则改为映射到 `upstream.*` 副本，再另建本地文件。
 - `own`：本地文件由本仓库维护，可以直接修改。

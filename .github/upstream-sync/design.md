@@ -9,7 +9,7 @@
 | 组成部分 | 作用 | 位置 |
 |---|---|---|
 | 上游镜像分支 | 原样保存上游的 commit，供查看和引用 | origin 的 `upstream` 分支 |
-| 处理方式规则 | 确定每个上游文件的处理方式和本地位置 | `.github/upstream-sync/rules` |
+| 处理方式规则 | 确定每个上游文件的处理方式和本地位置 | `.github/upstream-sync/rules.conf` |
 | 工单 | 一个本地分支，放着准备好、待处理的上游改动 | worktree 里的 `upstream-sync` 分支 |
 | 准备任务 | 更新镜像、准备 commit、生成报告 | 脚本，先手动运行，跑顺以后由 launchd 定时运行 |
 | 处理会话 | 用户坐下来处理工单 | agent 加载 `upstream-sync` skill |
@@ -208,7 +208,7 @@ Upstream-Decision: pending
 
 | 内容 | 位置 |
 |---|---|
-| 规则文件 | `.github/upstream-sync/rules` |
+| 规则文件 | `.github/upstream-sync/rules.conf` |
 | 脚本和测试 | `.github/upstream-sync/bin/`、`.github/upstream-sync/tests/` |
 | 需求和设计文档 | `.github/upstream-sync/requirements.md`、`.github/upstream-sync/design.md` |
 | skill | `.claude/skills/upstream-sync/SKILL.md` |

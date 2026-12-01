@@ -14,7 +14,7 @@ paths:
 
 本文件记录托管的 Claude Code 配置为什么是现在这样，只写配置本身和 [settings](https://code.claude.com/docs/en/settings)、[环境变量](https://code.claude.com/docs/en/env-vars)、[sandbox](https://code.claude.com/docs/en/sandboxing) 参考文档看不出来的内容：动机、用户的决定、运行时的坑，以及每个选择在什么情况下不再成立。Claude Code 升级后，重新核对依赖运行时行为的说法。
 
-这些源文件大多跟随上游。改之前先在 `.github/upstream-sync/rules` 里查目标文件的处理方式：跟随文件不能手改，要在本地改一个还没有副本的跟随文件，先把规则改成映射到 `upstream.*` 副本，再另建覆盖层。
+这些源文件大多跟随上游。改之前先在 `.github/upstream-sync/rules.conf` 里查目标文件的处理方式：跟随文件不能手改，要在本地改一个还没有副本的跟随文件，先把规则改成映射到 `upstream.*` 副本，再另建覆盖层。
 
 ## 归属
 
