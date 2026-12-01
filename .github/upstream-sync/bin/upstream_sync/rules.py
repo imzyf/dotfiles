@@ -26,12 +26,18 @@ class Rules:
     local: list[Rule] = field(default_factory=list)  # local 规则，模式匹配本地路径，不是上游路径
 
     def registered(self) -> list[Rule]:
-        """local 规则，加上每条 `follow X > 副本` 隐含的本地模板 X.tmpl。
+        """local 规则，加上每条 `follow X > 副本` 隐含的本地模板。
 
-        本地模板引入副本再修改，和上游的 X 部署到同一个目标，只是多了 chezmoi 的 .tmpl 后缀，所以不用另外登记。
+        本地模板引入副本再修改，部署到上游 X 的目标，所以不用另外登记。X 本来就按模板渲染时，
+        本地模板就是 X；否则是加了 chezmoi .tmpl 后缀的 X.tmpl。
         """
-        implied = [Rule(r.line, "local", r.pattern + ".tmpl") for r in self.handling if r.dest]
+        implied = [Rule(r.line, "local", r.pattern if is_template(r.pattern) else r.pattern + ".tmpl") for r in self.handling if r.dest]
         return self.local + implied
+
+
+def is_template(path: str) -> bool:
+    """chezmoi 按模板渲染的源路径。"""
+    return path.endswith(".tmpl") or path.startswith(".chezmoitemplates/")
 
 
 @dataclass(frozen=True)
@@ -132,7 +138,7 @@ class Report:
     shadowed: list[Rule] = field(default_factory=list)
     unclassified: list[str] = field(default_factory=list)
     conflicts: list[tuple[str, Rule]] = field(default_factory=list)  # 上游文件落到登记的本地路径上
-    unregistered: list[str] = field(default_factory=list)  # 只在本地、没有登记的文件
+    unregistered: list[str] = field(default_factory=list)  # 没有规则让它留在本地，也没有登记的本地文件
 
 
 def validate(
@@ -153,7 +159,7 @@ def validate(
 
     files = list(upstream_files)
     winners: dict[str, Rule] = {}
-    landed: set[str] = set(files)
+    landed: set[str] = set()  # 处理方式规则让本地放着的文件：跟随文件的本地路径和自己维护的文件
     for path in files:
         c = classify(rules, path)
         if c.rule is None:
@@ -164,6 +170,8 @@ def validate(
             report.conflicts.append((path, c.rule))
         elif c.local:
             landed.add(c.local)
+        elif c.kind == "own":
+            landed.add(path)
     for rule in rules.handling:
         hits = [p for p in files if matches(rule.pattern, p)]
         if not hits:
@@ -172,10 +180,11 @@ def validate(
             report.shadowed.append(rule)
 
     present = list(local_files)
-    own_files = [p for p in present if p not in landed]
     for rule in rules.local:
         if not any(matches(rule.pattern, p) for p in present):
             report.unmatched.append(rule)
     registered = rules.registered()
-    report.unregistered = [p for p in own_files if not any(matches(r.pattern, p) for r in registered)]
+    report.unregistered = [
+        p for p in present if p not in landed and not any(matches(r.pattern, p) for r in registered)
+    ]
     return rules, report

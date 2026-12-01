@@ -1,10 +1,14 @@
+import argparse
+import contextlib
+import io
 import os
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "bin"))
 
-from upstream_sync import rules  # noqa: E402
+from upstream_sync import cli, rules  # noqa: E402
 
 TEXT = """\
 # comment
@@ -109,6 +113,10 @@ class ClassifyTest(unittest.TestCase):
         c = rules.classify(parsed, "dot_zshrc.tmpl")
         self.assertEqual((c.kind, c.rule.line, c.rule.pattern), ("local", 3, "dot_zshrc.tmpl"))
 
+    def test_mapped_template_implies_same_path(self):
+        parsed, _ = rules.parse("base a\nfollow x.tmpl > c1\nfollow .chezmoitemplates/s.json > c2\n")
+        self.assertEqual([r.pattern for r in parsed.registered()], ["x.tmpl", ".chezmoitemplates/s.json"])
+
 
 class ValidateTest(unittest.TestCase):
     def validate(self, text, files, base_ok=True, local=(), local_files=()):
@@ -143,6 +151,30 @@ class ValidateTest(unittest.TestCase):
         )
         self.assertEqual([r.pattern for r in report.unmatched], ["gone"])
         self.assertEqual(report.unregistered, ["extra"])
+
+    def test_local_file_on_upstream_path_needs_a_rule_that_keeps_it(self):
+        text = "base a\nown mine\nwatch seen\nskip dropped\nfollow up > copy\n"
+        report = self.validate(
+            text,
+            ["mine", "seen", "dropped", "other", "up"],
+            local={"copy"},
+            local_files=["mine", "seen", "dropped", "other", "up", "copy"],
+        )
+        self.assertEqual(report.unregistered, ["seen", "dropped", "other", "up"])
+
+
+class CheckCommandTest(unittest.TestCase):
+    def run_check(self, report):
+        with mock.patch.object(cli, "git", return_value="/repo\n"), \
+                mock.patch.object(cli.sync, "load_rules", return_value=(rules.Rules(), report)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            return cli.cmd_check(mock.Mock(), argparse.Namespace())
+
+    def test_fails_when_a_file_has_no_handling(self):
+        self.assertEqual(self.run_check(rules.Report()), 0)
+        self.assertEqual(self.run_check(rules.Report(unclassified=["new"])), 1)
+        self.assertEqual(self.run_check(rules.Report(unregistered=["stray"])), 1)
+        self.assertEqual(self.run_check(rules.Report(unmatched=[rules.Rule(1, "skip", "gone")])), 0)
 
 
 if __name__ == "__main__":

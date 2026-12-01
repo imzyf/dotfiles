@@ -48,7 +48,7 @@ def cmd_check(cfg: sync.Config, args: argparse.Namespace) -> int:
     tree = git("rev-parse", "--show-toplevel", cwd=os.getcwd()).strip()
     _rules, report = sync.load_rules(cfg, tree)
     print_report(report)
-    return 1 if report.errors else 0
+    return 1 if report.errors or report.unclassified or report.unregistered else 0
 
 
 def cmd_drift(cfg: sync.Config, args: argparse.Namespace) -> int:
@@ -109,7 +109,7 @@ def cmd_prepare(cfg: sync.Config, args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="upstream-sync", description="Prepare upstream liby/dotfiles changes for review.")
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("check", help="validate the rules file in the current checkout")
+    sub.add_parser("check", help="validate the rules file and check that every upstream and local file has a handling")
     sub.add_parser("drift", help="list followed files in the current checkout that differ from upstream")
     sub.add_parser("mirror", help="fast-forward the local mirror branch from upstream")
     sub.add_parser("pending", help="list upstream commits that are not in main yet")
