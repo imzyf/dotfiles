@@ -9,6 +9,7 @@ import sys
 
 from . import sync
 from .affected import AffectedError, affected
+from .drift import drift
 from .gitcmd import GitError, git
 from .rules import REGISTERED, Report
 
@@ -48,6 +49,16 @@ def cmd_check(cfg: sync.Config, args: argparse.Namespace) -> int:
     _rules, report = sync.load_rules(cfg, tree)
     print_report(report)
     return 1 if report.errors else 0
+
+
+def cmd_drift(cfg: sync.Config, args: argparse.Namespace) -> int:
+    checkout = git("rev-parse", "--show-toplevel", cwd=os.getcwd()).strip()
+    found = drift(cfg, checkout)
+    for d in found:
+        where = f"before pending {d.pending[:9]}" if d.pending else f"on {cfg.mirror}"
+        print(f"{d.kind:<8} {d.local}  (upstream {d.upstream} {where})")
+    print(f"{len(found)} followed files differ from upstream")
+    return 1 if found else 0
 
 
 def cmd_mirror(cfg: sync.Config, args: argparse.Namespace) -> int:
@@ -99,6 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="upstream-sync", description="Prepare upstream liby/dotfiles changes for review.")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check", help="validate the rules file in the current checkout")
+    sub.add_parser("drift", help="list followed files in the current checkout that differ from upstream")
     sub.add_parser("mirror", help="fast-forward the local mirror branch from upstream")
     sub.add_parser("pending", help="list upstream commits that are not in main yet")
     affected_cmd = sub.add_parser("affected", help="list targets whose rendered content differs between two commits")
@@ -107,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
     prepare = sub.add_parser("prepare", help="prepare pending upstream commits on the ticket branch")
     prepare.add_argument("--no-mirror", action="store_true", help="skip updating the mirror branch")
     args = parser.parse_args(argv)
-    handlers = {"affected": cmd_affected, "check": cmd_check, "mirror": cmd_mirror, "pending": cmd_pending, "prepare": cmd_prepare}
+    handlers = {"affected": cmd_affected, "check": cmd_check, "drift": cmd_drift, "mirror": cmd_mirror, "pending": cmd_pending, "prepare": cmd_prepare}
     try:
         return handlers[args.command](config(), args)
     except (sync.SyncError, GitError, AffectedError) as error:
