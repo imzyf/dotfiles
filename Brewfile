@@ -22,8 +22,6 @@ tap "shaharia-lab/tap"
 brew "php"
 # Dependency Manager for PHP
 brew "composer"
-# Small git utilities
-brew "git-extras"
 # Open source programming language to build simple/reliable/efficient software
 brew "go"
 # Feature-rich interactive Jira CLI
