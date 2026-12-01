@@ -1,0 +1,14 @@
+{{- /*
+===============================================================================
+LOCAL OVERRIDE OF UPSTREAM private_dot_ssh/private_config
+Upstream copy: .chezmoitemplates/ssh/upstream.private_config
+===============================================================================
+*/ -}}
+{{- $upstream := includeTemplate "ssh/upstream.private_config" . -}}
+{{- /* Include this repository's encrypted host list instead of upstream's; require exactly one upstream include before replacing it. */ -}}
+{{- $include := "Include config.vmiss\n" -}}
+{{- if ne (len (splitList $include $upstream)) 2 }}{{ fail "ssh/upstream.private_config no longer contains exactly one `Include config.vmiss`; update the override in private_dot_ssh/private_config.tmpl" }}{{ end -}}
+{{ replace $include "Include config.vps\n" $upstream }}
+# Serve the card's authentication key to every host, not only the code hosts above.
+Host *
+  IdentityAgent ~/.gnupg/S.gpg-agent.ssh

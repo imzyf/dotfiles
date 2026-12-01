@@ -186,7 +186,7 @@ agent 操作网页用 Google Chrome Beta，由 [`chrome-agent`](../dot_local/bin
 
 ## Rex 集成
 
-[偏好脚本](../.chezmoiscripts/run_onchange_after_setup-rex.sh)由本仓库维护，只写本机选定的 Rex 设置。其中 `Workspace.experiments.*` 是实验功能，需要开启开发者模式。app 启动时读取这些设置，所以改完要重新打开 app，Rex Server 和它运行的程序保持不动。app 自己记录的状态、主题文件和 session 状态不写进源文件。
+[偏好脚本](../.chezmoiscripts/run_onchange_after_setup-rex.sh.tmpl)是覆盖层：去掉上游的提示音、Dock 角标、行高和几项复制与选区效果，让它们保持 Rex 的默认值，再写入本机的外观、主题、字号和 pane 样式，其余设置照用上游。其中 `Workspace.experiments.*` 是实验功能，需要开启开发者模式。app 启动时读取这些设置，所以改完要重新打开 app，Rex Server 和它运行的程序保持不动。主题文件和 session 状态不写进源文件。
 
 上游的 `setup-rex`、Lua 配置和重新加载配置的脚本，本仓库只观察，不部署。所以本机没有 `Cmd+W` 的前台进程确认；Rex 对 claude、codex、opencode 的内置恢复规则也仍然开着，Rex server 重启后，Rex 可能和 Rexume 在同一个 pane 里同时恢复 Claude Code 会话，而 Rex 只重放启动时记录的参数，会丢掉会话里改过的模型、effort 和权限模式。新机器上要手动运行 `rex skill setup --session-naming=false` 安装 Rex 的 skill，手动运行 `rexume install` 安装 Rexume。
 
@@ -196,7 +196,7 @@ Claude Code 的设置片段注册 Rex 的 `SessionStart` hook 和 Rexume 的 `Se
 
 apply 会整个替换 `enabledPlugins` 和 `extraKnownMarketplaces`，所以源文件也声明了 `rexume install` 注册的 `rexume@rexume` 插件和 `rexume` 目录 marketplace；两者都在时，安装程序跳过注册，目录里的插件文件仍归它自己。Pi 扩展和 LaunchAgent 归 Rexume 的安装程序，不写进源文件。
 
-Rex 的 Integrations 设置管理它安装的 skill，但其中的开关也会修改 hook，下一次 apply 会把 hook 恢复。**Let agents name sessions** 保持关闭：它的请求会发给 session 里启动的每个 agent，包括其他 agent 在里面启动的辅助 agent，每个 agent 都会给整个共享的 session 改名。Rexume 的 skill 改为让协调这个 session 工作的 agent 直接命名 session，不等请求。偏好脚本和 Codex 的 Rex hook 条目都写着这个选择，要打开它就要一起改。
+Rex 的 Integrations 设置管理它安装的 skill，但其中的开关也会修改 hook，下一次 apply 会把 hook 恢复。**Let agents name sessions** 保持关闭：它的请求会发给 session 里启动的每个 agent，包括其他 agent 在里面启动的辅助 agent，每个 agent 都会给整个共享的 session 改名。Rexume 的 skill 改为让协调这个 session 工作的 agent 直接命名 session，不等请求。偏好脚本和 Codex 的 Rex hook 条目都写着这个选择，要打开它就要一起改。已经装好的 skill stub 仍让 agent 命名 session，直到再运行一次 `rex skill setup --session-naming=false`，或在 Integrations 里关一次这个开关。
 
 hook 报告的是运行它的进程继承的 `REX_*`，而 `rex whoami` 接受任何还存在的 pane，所以这些变量必须来自 agent 自己的 pane。因此 Codex 的 TUI 不用共享的 app-server daemon。从 Rex pane 启动的 app 同样会保留 pane 的 `REX_*`，并传给它启动的终端和 agent，所以 [`~/.local/bin/open`](../dot_local/bin/executable_open) 用从 Dock 启动时的环境启动 app。
 
@@ -246,7 +246,7 @@ agent 可以读 `~/.ssh` 顶层的客户端配置（`config`、`config.*`）、�
 
 [`git-ssh-gpg-agent`](../dot_config/git/executable_git-ssh-gpg-agent) 的存在原因是：gpg-agent 在 `~/.gnupg/S.gpg-agent.ssh` 提供卡上的 SSH 密钥，而 shell 的 `SSH_AUTH_SOCK` 指向 macOS 的 ssh-agent。这个 wrapper 把 `SSH_AUTH_SOCK` 指向 gpg-agent 的 socket，再为 `core.sshCommand --transport` 运行 `ssh`，或作为 `gpg.ssh.program` 运行 `ssh-keygen`，所以 SSH 签名从任何 shell 都能用到 YubiKey，包括不继承 agent 环境的 sandbox 里的 agent shell。Claude Code 的 macOS sandbox 用 `GIT_SSH_COMMAND` 覆盖 `core.sshCommand`，让 Git 的 SSH 连接经过它的代理，这时 SSH 客户端通过 SSH 配置里的 `IdentityAgent` 连到 gpg-agent。
 
-[SSH 配置](../private_dot_ssh/private_config)由本仓库维护。它对所有 host 都用 `IdentityAgent` 指向 gpg-agent 的 socket，不经过 Git 也能用卡上的认证密钥；GitHub 通过 `ssh.github.com` 连接；另外引入 OrbStack 的 SSH 配置和加密的私有 host 配置。上游只对 `github.com` 和 `gitlab.*` 指定 gpg-agent，其他 host 用 macOS 的 agent 和密钥文件。改这个 socket 时，要一起改 SSH 配置、wrapper 和[共享的 sandbox Unix socket 列表](../.chezmoitemplates/sandbox/allowed-unix-sockets.json)。
+[SSH 配置](../private_dot_ssh/private_config.tmpl)是覆盖层：把上游引入的私有 host 配置换成本仓库加密的 `config.vps`，并在结尾对所有 host 用 `IdentityAgent` 指向 gpg-agent 的 socket，不经过 Git 也能用卡上的认证密钥。上游只对 `github.com` 和 `gitlab.*` 指定 gpg-agent，其他 host 用 macOS 的 agent 和密钥文件。通过 `ssh.github.com` 连接 GitHub 和引入 OrbStack 的 SSH 配置都照用上游。改这个 socket 时，要一起改 SSH 配置覆盖层、wrapper 和[共享的 sandbox Unix socket 列表](../.chezmoitemplates/sandbox/allowed-unix-sockets.json)。
 
 ### 凭据
 

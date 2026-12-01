@@ -1,0 +1,26 @@
+{{- /*
+===============================================================================
+LOCAL OVERRIDE OF UPSTREAM .chezmoiscripts/run_onchange_after_setup-rex.sh
+Upstream copy: .chezmoitemplates/chezmoi/upstream.run_onchange_after_setup-rex.sh
+===============================================================================
+*/ -}}
+{{- $upstream := includeTemplate "chezmoi/upstream.run_onchange_after_setup-rex.sh" . -}}
+{{- /* Leave these settings at Rex's defaults; each removal fails once upstream stops writing the key, together with any comment directly above it. */ -}}
+{{- range list "Workspace.playsProgramActivitySounds" "Workspace.showsProgramActivityDockBadge" "Workspace.terminalCellHeightPercent" "Workspace.terminalCopyAnimation" "Workspace.terminalPaddingColor" "Workspace.terminalSelectionRoundedCorners" -}}
+{{-   $write := printf `(?m)^(#.*\n)*defaults write \$domain %s .*\n` (regexQuoteMeta .) -}}
+{{-   if not (regexMatch $write $upstream) }}{{ fail (printf "chezmoi/upstream.run_onchange_after_setup-rex.sh no longer writes %s; update the override in .chezmoiscripts/run_onchange_after_setup-rex.sh.tmpl" .) }}{{ end -}}
+{{-   $upstream = regexReplaceAll $write $upstream "" -}}
+{{- end -}}
+{{- /* Write the local values after upstream's so they win, and before the reopen notice. */ -}}
+{{- $notice := "\nif [[ -n $(lsappinfo find bundleid=$domain) ]]; then\n" -}}
+{{- $parts := splitList $notice $upstream -}}
+{{- if ne (len $parts) 2 }}{{ fail "chezmoi/upstream.run_onchange_after_setup-rex.sh no longer contains exactly one reopen notice; update the override in .chezmoiscripts/run_onchange_after_setup-rex.sh.tmpl" }}{{ end -}}
+{{ index $parts 0 -}}
+defaults write $domain Workspace.appearance -string system
+defaults write $domain Workspace.darkThemeID -string merino-dark
+defaults write $domain Workspace.inactivePaneFadeMode -string both
+defaults write $domain Workspace.lightThemeID -string merino-light
+defaults write $domain Workspace.tabIconTintMode -string off
+defaults write $domain Workspace.terminalFontPointSize -float 16.5
+defaults write $domain Workspace.usesStandardInactiveWindowPaneStyles -bool true
+{{ $notice }}{{ index $parts 1 -}}
