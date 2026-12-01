@@ -30,6 +30,7 @@ follow     dot_claude/**
 follow     dot_codex/**
 follow     dot_config/agent-guard/**
 follow     dot_config/git/**
+follow     dot_config/private_glab-cli/**
 follow     dot_config/pup/**
 follow     dot_config/starship/**
 follow     dot_config/uv/**
@@ -93,7 +94,6 @@ watch      .chezmoitemplates/input-source-pro/**
 watch      .claude/rules/claude-code-settings.md
 watch      .github/renovate.json
 watch      .github/workflows/**
-watch      dot_config/private_glab-cli/**
 watch      dot_config/rex/**
 watch      dot_local/bin/executable_setup-rex
 watch      dot_local/bin/executable_snow

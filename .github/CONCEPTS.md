@@ -134,7 +134,7 @@ Desktop 把已注册的偏好存在 `[desktop]` 下，迁移后删除它们在 g
 
 ### GitLab CLI 配置
 
-glab 从 `~/.config/glab-cli` 读配置，由 `~/.zshenv` 用 `GLAB_CONFIG_DIR` 指定，不用 macOS 默认的 `~/Library/Application Support`。这个目录登记在[凭据目录列表](../.chezmoitemplates/sandbox/credential-directories.json)里并标记 `allowWrite`，所以三个 runtime 的 sandbox 都能写它，agent guard 拒绝 agent 读取它。上游用 modifier 管理 `config.yml` 的顶层偏好，本仓库只观察它，不部署，这个文件完全由 glab 自己写。[glab 设置脚本](../.chezmoiscripts/run_onchange_after_setup-glab.sh.tmpl)用 `glab config set` 从 Maskey 复制私有 GitLab 的 OAuth application ID，只在 glab 从没登录过那个 host 时运行网页登录。ID 改变后，要重新调度这个脚本才会写进 glab。
+glab 从 `~/.config/glab-cli` 读配置，由 `~/.zshenv` 用 `GLAB_CONFIG_DIR` 指定，不用 macOS 默认的 `~/Library/Application Support`。这个目录登记在[凭据目录列表](../.chezmoitemplates/sandbox/credential-directories.json)里并标记 `allowWrite`，所以三个 runtime 的 sandbox 都能写它，agent guard 拒绝 agent 读取它。glab 把登录状态写进这个目录的 `config.yml`，所以 [config modifier](../dot_config/private_glab-cli/modify_private_config.yml) 每次 apply 只设置[模板](../.chezmoitemplates/glab/config.yml)里的顶层偏好，其余内容留给 glab。[glab 设置脚本](../.chezmoiscripts/run_onchange_after_setup-glab.sh.tmpl)用 `glab config set` 从 Maskey 复制私有 GitLab 的 OAuth application ID 和 container registry 域名，只在 glab 从没登录过那个 host 时运行网页登录，并用 `glab auth configure-docker` 把 glab 登记为这些域名的 Docker credential helper。ID 或域名列表改变后，要重新调度这个脚本才会写进 glab；从列表里删掉的域名，Docker 仍保留它的 helper 配置。
 
 网页登录把 token 明文存进 `config.yml`，不用 glab 默认的 Keychain。glab 每次刷新都要保存新 token，保存不了就拒绝刷新，而 Codex 的 sandbox 拒绝 Keychain 写入需要的共享内存写，用 Keychain 时 Codex 下的每次刷新都要批准提权。Keychain 本来也挡不住 agent，agent 在 sandbox 里通过 glab 就能用 token；明文放弃的只是文件副本（例如备份）的保护。每次刷新都会让旧 token 失效，所以副本只在下次刷新前有用，除非偷到副本的人先刷新并保住 session，这时 glab 的下次刷新会报 `invalid_grant`。重新登录用设置脚本里的登录命令；`glab auth status` 提示的 `glab auth login` 会把 token 放回 Keychain。
 
