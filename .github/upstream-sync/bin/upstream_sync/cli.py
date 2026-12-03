@@ -104,7 +104,8 @@ def cmd_prepare(cfg: sync.Config, args: argparse.Namespace) -> int:
         print(line)
     for p in result.prepared:
         flag = "FAILED" if p.failed else f"{len(p.applied)} applied"
-        print(f"{p.commit[:9]}  {flag:<10}  {p.subject}")
+        rewrites = f"  (rewrites {p.rewrites[:9]})" if p.rewrites else ""
+        print(f"{p.commit[:9]}  {flag:<10}  {p.subject}{rewrites}")
     print(f"prepared {len(result.prepared)} commits on {cfg.ticket} in {cfg.worktree}")
     return 0
 

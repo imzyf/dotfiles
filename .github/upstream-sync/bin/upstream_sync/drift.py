@@ -61,7 +61,7 @@ def drift(cfg: sync.Config, checkout: str) -> list[Drift]:
         raise sync.SyncError("rules file has errors:\n" + "\n".join(f"  {e}" for e in report.errors))
     assert rules.base is not None
     head = git("rev-parse", "HEAD", cwd=checkout).strip()
-    done = sync.recorded(cfg, head)
+    done = set(sync.recorded(cfg, head))
     touched = _touched(cfg, rules.base)
 
     first_pending: dict[str, str] = {}

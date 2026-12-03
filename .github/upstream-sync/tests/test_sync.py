@@ -317,6 +317,129 @@ class PrepareTest(Fixture):
         self.assertIn("Upstream-Author: Someone Else", self.ticket_messages()[0])
 
 
+class RewriteTest(Fixture):
+    """上游改写了已经记录进 main 的 commit，用户接受改写以后重新准备。"""
+
+    def record_in_main(self, commits, files):
+        """模拟处理会话把 commits 合进 main，files 是合并后本地文件的内容。"""
+        for path, content in files.items():
+            write(self.repo, path, content)
+        trailers = "\n".join(f"Upstream-Commit: {c}" for c in commits)
+        git("add", "-A", cwd=self.repo)
+        git("commit", "--quiet", "-m", f"sync\n\n{trailers}\nUpstream-Decision: accepted", cwd=self.repo)
+
+    def restart_upstream(self):
+        """上游从起点重新开始，后面用 replay 重放旧 commit。"""
+        sync.update_mirror(self.cfg, "2026-11-11")
+        git("reset", "--quiet", "--hard", self.base, cwd=self.up)
+
+    def replay(self, old, files=None):
+        """像 rebase 一样重放旧 commit：作者、作者时间和 message 不变，提交时间更新，files 给出时改写内容。"""
+        os.environ["GIT_AUTHOR_NAME"] = "Upstream Author"
+        os.environ["GIT_COMMITTER_DATE"] = "2030-01-01T00:00:00+0000"
+        try:
+            git("cherry-pick", "--quiet", old, cwd=self.up)
+            if files:
+                for path, content in files.items():
+                    write(self.up, path, content)
+                git("add", "-A", cwd=self.up)
+                git("commit", "--quiet", "--amend", "--no-edit", cwd=self.up)
+        finally:
+            os.environ["GIT_AUTHOR_NAME"] = ISOLATED_ENV["GIT_AUTHOR_NAME"]
+            del os.environ["GIT_COMMITTER_DATE"]
+        new = rev("HEAD", self.up)
+        same = "%an %ae %ad %s"
+        self.assertEqual(
+            git("log", "-1", f"--format={same}", old, cwd=self.up), git("log", "-1", f"--format={same}", new, cwd=self.up)
+        )
+        return new
+
+    def prepare(self):
+        with self.assertRaises(sync.SyncError):
+            sync.update_mirror(self.cfg, "2026-11-12")
+        sync.update_mirror(self.cfg, "2026-11-12", accept_rewrite=True)
+        return sync.prepare(self.cfg)[0]
+
+    def rewrite_zshrc(self, local_zshrc):
+        """上游改写 fix: zshrc 的内容，docs 那个 commit 原样重放，之后又加了一个 commit。"""
+        old_zshrc = self.upstream_commit("fix: zshrc", {"dot_zshrc": "zshrc v2\n"})
+        old_docs = self.upstream_commit("docs: notes", {"docs/notes.md": "notes v2\n"})
+        self.record_in_main([old_zshrc, old_docs], {".chezmoitemplates/zsh/upstream.dot_zshrc": local_zshrc})
+        self.restart_upstream()
+        self.replay(old_zshrc, {"dot_zshrc": "zshrc v2b\n"})
+        self.replay(old_docs)
+        self.upstream_commit("feat: add b", {".chezmoiscripts/run_b.sh": "echo b\n"})
+        return old_zshrc, old_docs
+
+    def test_rewritten_commit_applies_changed_followed_file(self):
+        old_zshrc, _old_docs = self.rewrite_zshrc("zshrc v2\n")
+        results = self.prepare()
+        self.assertEqual([p.subject for p in results], ["fix: zshrc", "docs: notes", "feat: add b"])
+        self.assertEqual(results[0].rewrites, old_zshrc)
+        self.assertIsNone(results[2].rewrites)
+        message = self.ticket_messages()[0]
+        self.assertIn(
+            f"\n\nRewrites:\n  {old_zshrc} (recorded in main)\n"
+            "Applied:\n  dot_zshrc -> .chezmoitemplates/zsh/upstream.dot_zshrc\n",
+            message,
+        )
+        self.assertEqual(read(self.cfg.worktree, ".chezmoitemplates/zsh/upstream.dot_zshrc"), "zshrc v2b\n")
+        self.assertIn("Applied:\n  .chezmoiscripts/run_b.sh (added)\n", self.ticket_messages()[2])
+        self.assertNotIn("Rewrites:", self.ticket_messages()[2])
+
+    def test_identical_rewrite_is_empty(self):
+        _old_zshrc, old_docs = self.rewrite_zshrc("zshrc v2\n")
+        self.prepare()
+        message = self.ticket_messages()[1]
+        self.assertIn(f"Rewrites:\n  {old_docs} (recorded in main)\nApplied:\n  none\nNot applied:\n  none\n", message)
+        self.assertEqual(git("diff", "--stat", f"{self.cfg.ticket}~2", f"{self.cfg.ticket}~1", cwd=self.repo), "")
+
+    def test_local_divergence_from_rewritten_commit_fails(self):
+        old_zshrc, _old_docs = self.rewrite_zshrc("edited locally\n")
+        results = self.prepare()
+        self.assertTrue(results[0].failed)
+        message = self.ticket_messages()[0]
+        self.assertIn(
+            "Failed to apply:\n"
+            f"  .chezmoitemplates/zsh/upstream.dot_zshrc: differs from both {old_zshrc[:9]} and this commit\n"
+            "Applied:\n  none\n",
+            message,
+        )
+        self.assertEqual(read(self.cfg.worktree, ".chezmoitemplates/zsh/upstream.dot_zshrc"), "edited locally\n")
+
+    def test_change_of_a_dropped_commit_is_reverted(self):
+        old_zshrc = self.upstream_commit("fix: zshrc", {"dot_zshrc": "zshrc v2\n"})
+        dropped = self.upstream_commit("feat: add b", {".chezmoiscripts/run_b.sh": "echo b\n"})
+        old_docs = self.upstream_commit("docs: notes", {"docs/notes.md": "notes v2\n"})
+        self.record_in_main(
+            [old_zshrc, dropped, old_docs],
+            {".chezmoitemplates/zsh/upstream.dot_zshrc": "zshrc v2\n", ".chezmoiscripts/run_b.sh": "echo b\n"},
+        )
+        self.restart_upstream()
+        self.replay(old_zshrc)
+        self.replay(old_docs)
+        self.prepare()
+        self.assertIn(
+            f"Rewrites:\n  {old_docs} (recorded in main)\nApplied:\n  .chezmoiscripts/run_b.sh (deleted)\n",
+            self.ticket_messages()[1],
+        )
+        self.assertFalse(os.path.exists(os.path.join(self.cfg.worktree, ".chezmoiscripts/run_b.sh")))
+
+    def test_cherry_pick_within_upstream_history_is_not_a_rewrite(self):
+        picked = self.upstream_commit("fix: zshrc", {"dot_zshrc": "zshrc v2\n"})
+        self.record_in_main([picked], {".chezmoitemplates/zsh/upstream.dot_zshrc": "zshrc v2\n"})
+        git("revert", "--quiet", "--no-edit", picked, cwd=self.up)
+        os.environ["GIT_AUTHOR_NAME"] = "Upstream Author"
+        try:
+            git("cherry-pick", "--quiet", picked, cwd=self.up)
+        finally:
+            os.environ["GIT_AUTHOR_NAME"] = ISOLATED_ENV["GIT_AUTHOR_NAME"]
+        sync.update_mirror(self.cfg, "2026-11-11")
+        results = sync.prepare(self.cfg)[0]
+        self.assertEqual([p.rewrites for p in results], [None, None])
+        self.assertEqual(read(self.cfg.worktree, ".chezmoitemplates/zsh/upstream.dot_zshrc"), "zshrc v2\n")
+
+
 TODAY = "2026-11-11"
 
 

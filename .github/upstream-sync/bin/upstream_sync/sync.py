@@ -98,10 +98,10 @@ def update_mirror(cfg: Config, today: str, accept_rewrite: bool = False) -> str:
     return moved
 
 
-def recorded(cfg: Config, rev_range: str) -> set[str]:
-    """rev_range 里所有 Upstream-Commit trailer 的值。"""
+def recorded(cfg: Config, rev_range: str) -> list[str]:
+    """rev_range 里所有 Upstream-Commit trailer 的值，去掉重复，按 log 的顺序，最近记录的在前。"""
     out = git("log", "--format=%(trailers:key=Upstream-Commit,valueonly)", rev_range, cwd=cfg.repo)
-    return {line.strip() for line in out.splitlines() if line.strip()}
+    return list(dict.fromkeys(line.strip() for line in out.splitlines() if line.strip()))
 
 
 def upstream_commits(cfg: Config, base: str) -> list[str]:
@@ -118,10 +118,10 @@ class Pending:
 
 
 def pending(cfg: Config, base: str) -> list[Pending]:
-    done = recorded(cfg, cfg.main)
+    done = set(recorded(cfg, cfg.main))
     prepared: set[str] = set()
     if rev(f"refs/heads/{cfg.ticket}", cfg.repo):
-        prepared = recorded(cfg, f"{cfg.main}..{cfg.ticket}")
+        prepared = set(recorded(cfg, f"{cfg.main}..{cfg.ticket}"))
     result = []
     for commit in upstream_commits(cfg, base):
         if commit in done:
@@ -129,6 +129,42 @@ def pending(cfg: Config, base: str) -> list[Pending]:
         subject = git("log", "-1", "--format=%s", commit, cwd=cfg.repo).strip()
         result.append(Pending(commit, subject, commit in prepared))
     return result
+
+
+def _identities(cfg: Config, commits: list[str]) -> dict[str, tuple[str, ...]]:
+    """每个 commit 的作者、作者邮箱、作者时间和标题，按传入的顺序。"""
+    if not commits:
+        return {}
+    out = git(
+        "log", "--no-walk=unsorted", "--stdin", "--date=raw", "--format=%H%x00%an%x00%ae%x00%ad%x00%s",
+        cwd=cfg.repo,
+        input="\n".join(commits) + "\n",
+    )
+    return {fields[0]: tuple(fields[1:]) for fields in (line.split("\0") for line in out.splitlines())}
+
+
+def rewritten(cfg: Config, commits: list[str]) -> dict[str, str]:
+    """commits 中改写了 main 上已记录的上游 commit 的那些，对应到被改写的旧 commit（设计 4.1）。
+
+    上游 rebase、amend 或 fixup 时保留作者和作者时间，标题一般也不变，所以按这几项对应。patch-id 只能对上内容没变的
+    commit，改写的正是内容。旧 commit 要在本地找得到（比如通过 archive tag），而且不在镜像分支上，这样上游
+    cherry-pick 出的副本不算改写。同样的作者、时间和标题对应几个旧 commit 时（同一个 commit 被改写了几次），
+    取 main 上最近记录的那个，本地文件停在它的状态。
+    """
+    mirror = set(git("rev-list", f"refs/heads/{cfg.mirror}", cwd=cfg.repo).split())
+    candidates = [c for c in recorded(cfg, cfg.main) if c not in mirror]
+    if not candidates:
+        return {}
+    checked = git("cat-file", "--batch-check=%(objectname) %(objecttype)", cwd=cfg.repo, input="\n".join(candidates) + "\n")
+    present = [line.split()[0] for line in checked.splitlines() if line.endswith(" commit")]
+    old_by_identity: dict[tuple[str, ...], str] = {}
+    for old, identity in _identities(cfg, present).items():
+        old_by_identity.setdefault(identity, old)
+    return {
+        commit: old_by_identity[identity]
+        for commit, identity in _identities(cfg, commits).items()
+        if identity in old_by_identity
+    }
 
 
 def ensure_worktree(cfg: Config) -> None:
@@ -183,9 +219,9 @@ class Change:
         return []
 
 
-def changes(cfg: Config, commit: str) -> list[Change]:
-    """改名拆成旧路径的删除和新路径的新增，两边各自按规则处理，并互相记下对方的路径。"""
-    out = git("diff-tree", "-r", "-z", "-M", "--no-commit-id", f"{commit}^", commit, cwd=cfg.repo)
+def changes(cfg: Config, before: str, after: str) -> list[Change]:
+    """两个上游 commit 之间的改动。改名拆成旧路径的删除和新路径的新增，两边各自按规则处理，并互相记下对方的路径。"""
+    out = git("diff-tree", "-r", "-z", "-M", "--no-commit-id", before, after, cwd=cfg.repo)
     fields = out.split("\0")
     result = []
     i = 0
@@ -212,19 +248,26 @@ def _label(text: str, notes: list[str]) -> str:
 class Prepared:
     commit: str
     subject: str
+    rewrites: str | None = None  # 这个 commit 改写的旧上游 commit，已经记录在 main 上
     applied: list[str] = field(default_factory=list)
     not_applied: list[str] = field(default_factory=list)
     new_files: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
 
 
-def plan(cfg: Config, rules: rules_mod.Rules, commit: str, tree_commit: str) -> tuple[Prepared, list[tuple[str, tuple[str, str] | None]]]:
-    """算出一个上游 commit 在本地要做的改动。tree_commit 是要在其上应用的本地 commit。"""
+def plan(
+    cfg: Config, rules: rules_mod.Rules, commit: str, tree_commit: str, rewrites: str | None = None
+) -> tuple[Prepared, list[tuple[str, tuple[str, str] | None]]]:
+    """算出一个上游 commit 在本地要做的改动。tree_commit 是要在其上应用的本地 commit。
+
+    rewrites 是这个 commit 改写的、已经记录在 main 上的旧 commit。本地文件停在旧 commit 的状态，所以比较的是
+    两个 commit 的整棵树，不是这个 commit 自己的改动：旧历史里被去掉的 commit 留下的改动也要撤回（设计 4.1）。
+    """
     subject = git("log", "-1", "--format=%s", commit, cwd=cfg.repo).strip()
-    result = Prepared(commit, subject)
+    result = Prepared(commit, subject, rewrites)
     ops: list[tuple[str, tuple[str, str] | None]] = []
     follow_lines: list[str] = []
-    for change in changes(cfg, commit):
+    for change in changes(cfg, rewrites or f"{commit}^", commit):
         c = rules_mod.classify(rules, change.path)
         if c.kind != "follow" or c.local is None:
             result.not_applied.append(_label(change.path, [c.kind or "unclassified"] + change.notes()))
@@ -235,19 +278,19 @@ def plan(cfg: Config, rules: rules_mod.Rules, commit: str, tree_commit: str) -> 
         current = entry(tree_commit, c.local, cfg.repo)
         if current == change.new:
             continue  # 本地已经是上游这个 commit 之后的内容
-        if change.status == "A":
-            if current is not None:
-                result.failed.append(f"{c.local}: already exists locally with different content")
-                continue
-            result.new_files.append(c.local)
+        if current == change.old:
+            if change.status == "A":
+                result.new_files.append(c.local)
+            ops.append((c.local, change.new))
+            result.applied.append(shown)
+        elif change.status == "A":
+            result.failed.append(f"{c.local}: already exists locally with different content")
         elif current is None:
             result.failed.append(f"{c.local}: missing locally")
-            continue
-        elif current != change.old:
+        elif rewrites:
+            result.failed.append(f"{c.local}: differs from both {rewrites[:9]} and this commit")
+        else:
             result.failed.append(f"{c.local}: differs from upstream before this commit")
-            continue
-        ops.append((c.local, change.new))
-        result.applied.append(shown)
     if result.failed:
         result.not_applied = follow_lines + result.not_applied
         result.applied, result.new_files, ops = [], [], []
@@ -262,6 +305,8 @@ def message(cfg: Config, p: Prepared) -> str:
         return title + ":\n" + "\n".join(f"  {item}" for item in (items or ["none"]))
 
     parts = [original, ""]
+    if p.rewrites:
+        parts += [section("Rewrites", [f"{p.rewrites} (recorded in {cfg.main})"])]
     if p.failed:
         parts += [section("Failed to apply", p.failed)]
     parts += [
@@ -313,14 +358,14 @@ def prepare(cfg: Config) -> tuple[list[Prepared], rules_mod.Report]:
     if report.errors:
         raise SyncError("rules file has errors:\n" + "\n".join(f"  {e}" for e in report.errors))
     assert rules.base is not None
-    done = recorded(cfg, cfg.main) | recorded(cfg, f"{cfg.main}..{cfg.ticket}")
+    done = set(recorded(cfg, cfg.main)) | set(recorded(cfg, f"{cfg.main}..{cfg.ticket}"))
+    todo = [commit for commit in upstream_commits(cfg, rules.base) if commit not in done]
+    rewrites = rewritten(cfg, todo)
     results = []
-    for commit in upstream_commits(cfg, rules.base):
-        if commit in done:
-            continue
+    for commit in todo:
         head = rev("HEAD", cfg.worktree)
         assert head is not None
-        p, ops = plan(cfg, rules, commit, head)
+        p, ops = plan(cfg, rules, commit, head, rewrites.get(commit))
         try:
             commit_prepared(cfg, p, ops)
         except GitError as error:

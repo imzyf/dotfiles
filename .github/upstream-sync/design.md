@@ -24,7 +24,7 @@
 - fetch 到的结果快进到本地的 `upstream` 分支。处理会话收尾时，它和 `main` 一起 push 到 origin，`main` 上的 trailer 引用的上游 commit 在 origin 上总能找到。换一台机器时，`git fetch origin` 就会拿到它（R32）。完整的上游 commit 和 diff 都在这个分支上查看（R10）。
 - 镜像分支原样带着上游 `.github/workflows/` 里的 workflow。GitHub 收到 push 时会运行被 push 的分支自己带的 workflow。上游的 workflow 目前都只在 push 到 `main` 时触发，但上游随时可能修改（C10）。本仓库没有自己的 workflow，所以在仓库设置里关闭 GitHub Actions。
 - 如果上游改写了历史，快进会失败（C10）。这时准备任务停下来，把旧的 `upstream` 留成 tag `upstream-archive/<日期>`，然后在报告里提醒用户，不自动覆盖。已经有 `upstream-archive/*` 指向旧的 `upstream` 时沿用它，同一次改写遇到几次也只有一个 tag；当天的名字已经指向别的 commit 时，依次加 `-2`、`-3` 后缀。
-- 用户看过改写的内容、决定接受时，用 `upstream-sync prepare --accept-rewrite` 运行准备任务，`mirror` 命令也有这个选项。archive tag 照样保留，`upstream` 从旧的末端移到改写后的末端，更新时以旧的末端为期望值，期间被改动过就失败。之后照常准备。
+- 用户看过改写的内容、决定接受时，用 `upstream-sync prepare --accept-rewrite` 运行准备任务，`mirror` 命令也有这个选项。archive tag 照样保留，`upstream` 从旧的末端移到改写后的末端，更新时以旧的末端为期望值，期间被改动过就失败。之后照常准备，改写后的 commit 的准备方式见 4.1。
 - 接受改写以后，`upstream` 在 origin 上不再能快进，`main` 的 trailer 引用的旧 commit 只能通过 archive tag 找到。所以这次收尾的 push 强制更新 `upstream`，期望值写明 origin 上原来的 commit（用 `git ls-remote origin refs/heads/upstream` 查到），不依赖可能被后台 fetch 更新的远程跟踪分支；新的 archive tag 放在同一次 `--atomic` push 里，origin 上不会出现 `upstream` 已经改写、旧 commit 却找不到的状态：
 
   ```
@@ -132,6 +132,29 @@ New upstream files:
   none
 
 Upstream-Commit: 4a1c2e7f...
+Upstream-Author: Bryan Lee
+Upstream-Decision: pending
+```
+
+上游改写了已经记录进 `main` 的 commit 时（第 2 节），改写后的 commit 换了 hash，重新进入待处理列表。准备任务把它对应回被改写的旧 commit：旧 commit 记录在 `main` 的 trailer 里，本地找得到（archive tag 保留着它），不在镜像分支上，而且作者、作者邮箱、作者时间和标题都和它相同。rebase、amend 和 fixup 都保留作者和作者时间，标题一般也不变；patch-id 只能对上内容没变的 commit，而要处理的正是内容改过的那些。不在镜像分支上这个条件排除上游 cherry-pick 出的副本。几个旧 commit 都对得上时（同一个 commit 被改写过几次），取 `main` 上最近记录的那个。改了标题的 commit 对应不上，按普通 commit 准备。
+
+对应上的 commit 不按它自己的改动应用。本地停在旧 commit 的状态，所以比较两个 commit 的整棵树，旧历史里被去掉的 commit 留下的改动也会撤回。两棵树里内容不同的每个跟随文件：本地和旧 commit 一致时换成新 commit 的版本，新 commit 里没有就删除；已经和新 commit 一致时不动；两边都不一致时列进 `Failed to apply`。message 在清单前面多一段 `Rewrites`，写明被改写的旧 commit；后面的清单列的是两棵树之间的差别，所以内容没变的改写是一个空 commit：
+
+```
+feat: run agent browsing in a separate Chrome Beta
+
+<上游原来的 message 正文>
+
+Rewrites:
+  7d2e9b04... (recorded in main)
+Applied:
+  dot_local/bin/executable_chrome-agent
+Not applied:
+  .github/CONCEPTS.md (own)
+New upstream files:
+  none
+
+Upstream-Commit: c31f5a88...
 Upstream-Author: Bryan Lee
 Upstream-Decision: pending
 ```
