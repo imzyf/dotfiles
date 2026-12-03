@@ -1,1 +1,6 @@
-{{- includeTemplate "claude/upstream.settings.json" . -}}
+{{- $settings := includeTemplate "claude/upstream.settings.json" . | fromJson -}}
+{{- /* board 在 sandbox 外运行：它的事项仓库在 BOARD_DATA_DIR，不在任何项目的工作目录里，sandbox 里写不进去。上游没有 excludedCommands 时报错。 */ -}}
+{{- $sandbox := dig "sandbox" nil $settings -}}
+{{- if or (not $sandbox) (not (hasKey $sandbox "excludedCommands")) }}{{ fail "claude/upstream.settings.json changed sandbox.excludedCommands; update the board override in claude/settings.json" }}{{ end -}}
+{{- $_ := set $sandbox "excludedCommands" (append $sandbox.excludedCommands "board:*") -}}
+{{ toPrettyJson $settings }}

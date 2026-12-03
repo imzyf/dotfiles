@@ -73,6 +73,7 @@ auto-dream 按用户的决定在不开遥测的情况下打开。`claude` launch
 - sandbox 里的 socket 客户端，如果 socket 不在 `allowUnixSockets` 里，只会报一个 `Operation not permitted`，没有别的信息；加上 `2>/dev/null` 连这个都看不到，但调用仍然失败。
 - `ps` 和 `pgrep` 被排除，因为 Claude 的 Seatbelt profile 只让 sandbox 里的进程看到同一个 sandbox 里的进程，没有设置能放宽。所以 `ps … | grep` 这样的 pipeline 留在 sandbox 里会失败，而单独的 `pgrep -lf PATTERN` 能用。等 sandbox 里的 `ps -ax` 能列出外面的进程时，删掉这两个条目。
 - `surge-cli` 因为同样的进程边界被排除：它检查控制 socket 背后的 Surge 进程，所以在 sandbox 里即使 socket 已经允许，它也回答 `Surge isn't running on the local machine`，agent 会照字面相信。带管道的调用留在 sandbox 里，同样失败。
+- `~/.claude/settings.json` 的覆盖层按用户的决定排除 `board`：它把事项写进 `BOARD_DATA_DIR` 指向的 git 仓库，不管 agent 从哪个项目调用都要写那里。只排除 Claude Code，Codex 和 Pi 没有对应的排除列表。带管道的调用留在 sandbox 里，写入会报 `Operation not permitted`。
 - 保留 `CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=1`：Claude Code 的 Bash 工具说明告诉 agent `cd` 不会延续到下一次 Bash 调用，这个变量让实际行为和说明一致，所以单独的被排除 `git` 调用总是作用于 session 的工作目录。
 
 ### 写入路径
