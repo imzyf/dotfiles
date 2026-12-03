@@ -55,6 +55,8 @@ def drift(cfg: sync.Config, checkout: str) -> list[Drift]:
 
     期望版本按 checkout 的 HEAD 已经记录的 Upstream-Commit 算：改过某个路径的待处理 commit 还没应用，
     这个路径就应该停在第一个这样的 commit 之前的上游版本；没有待处理 commit 改它时，就是镜像分支的最新版本。
+    待处理 commit 改写了已记录的旧 commit 时，本地停在旧 commit 的状态：它改过的路径是两棵树里内容不同的路径，
+    之前的版本是旧 commit 里的版本（设计 4.1）。
     """
     rules, report = sync.load_rules(cfg, checkout)
     if report.errors:
@@ -63,12 +65,15 @@ def drift(cfg: sync.Config, checkout: str) -> list[Drift]:
     head = git("rev-parse", "HEAD", cwd=checkout).strip()
     done = set(sync.recorded(cfg, head))
     touched = _touched(cfg, rules.base)
+    todo = [commit for commit in sync.upstream_commits(cfg, rules.base) if commit not in done]
+    rewrites = sync.rewritten(cfg, todo, head)
+    for commit, old in rewrites.items():
+        touched[commit] = git("diff-tree", "-r", "-z", "--no-renames", "--name-only", old, commit, cwd=cfg.repo).split("\0")[:-1]
 
     first_pending: dict[str, str] = {}
-    for commit in sync.upstream_commits(cfg, rules.base):
-        if commit not in done:
-            for path in touched.get(commit, []):
-                first_pending.setdefault(path, commit)
+    for commit in todo:
+        for path in touched.get(commit, []):
+            first_pending.setdefault(path, commit)
 
     mirror = f"refs/heads/{cfg.mirror}"
     # 起点以后删掉的上游文件也要检查，本地不能还留着它们。
@@ -83,7 +88,7 @@ def drift(cfg: sync.Config, checkout: str) -> list[Drift]:
         if c.kind != "follow" or c.local is None:
             continue
         pending = first_pending.get(path)
-        expected = entry(f"{pending}^" if pending else mirror, path, cfg.repo)
+        expected = entry(rewrites.get(pending, f"{pending}^") if pending else mirror, path, cfg.repo)
         actual = _local_entry(checkout, c.local)
         if actual == expected:
             continue

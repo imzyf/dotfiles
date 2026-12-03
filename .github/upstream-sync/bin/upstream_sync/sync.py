@@ -143,16 +143,16 @@ def _identities(cfg: Config, commits: list[str]) -> dict[str, tuple[str, ...]]:
     return {fields[0]: tuple(fields[1:]) for fields in (line.split("\0") for line in out.splitlines())}
 
 
-def rewritten(cfg: Config, commits: list[str]) -> dict[str, str]:
-    """commits 中改写了 main 上已记录的上游 commit 的那些，对应到被改写的旧 commit（设计 4.1）。
+def rewritten(cfg: Config, commits: list[str], head: str) -> dict[str, str]:
+    """commits 中改写了 head 上已记录的上游 commit 的那些，对应到被改写的旧 commit（设计 4.1）。
 
     上游 rebase、amend 或 fixup 时保留作者和作者时间，标题一般也不变，所以按这几项对应。patch-id 只能对上内容没变的
     commit，改写的正是内容。旧 commit 要在本地找得到（比如通过 archive tag），而且不在镜像分支上，这样上游
     cherry-pick 出的副本不算改写。同样的作者、时间和标题对应几个旧 commit 时（同一个 commit 被改写了几次），
-    取 main 上最近记录的那个，本地文件停在它的状态。
+    取 head 上最近记录的那个，本地文件停在它的状态。
     """
     mirror = set(git("rev-list", f"refs/heads/{cfg.mirror}", cwd=cfg.repo).split())
-    candidates = [c for c in recorded(cfg, cfg.main) if c not in mirror]
+    candidates = [c for c in recorded(cfg, head) if c not in mirror]
     if not candidates:
         return {}
     checked = git("cat-file", "--batch-check=%(objectname) %(objecttype)", cwd=cfg.repo, input="\n".join(candidates) + "\n")
@@ -360,7 +360,7 @@ def prepare(cfg: Config) -> tuple[list[Prepared], rules_mod.Report]:
     assert rules.base is not None
     done = set(recorded(cfg, cfg.main)) | set(recorded(cfg, f"{cfg.main}..{cfg.ticket}"))
     todo = [commit for commit in upstream_commits(cfg, rules.base) if commit not in done]
-    rewrites = rewritten(cfg, todo)
+    rewrites = rewritten(cfg, todo, cfg.main)
     results = []
     for commit in todo:
         head = rev("HEAD", cfg.worktree)

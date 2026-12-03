@@ -5,9 +5,10 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "bin"))
 sys.path.insert(0, os.path.dirname(__file__))
 
-from test_sync import Fixture, commit, setUpModule, tearDownModule, write  # noqa: E402,F401
+from test_sync import ISOLATED_ENV, Fixture, commit, setUpModule, tearDownModule, write  # noqa: E402,F401
 from upstream_sync import sync  # noqa: E402
 from upstream_sync.drift import Drift, drift  # noqa: E402
+from upstream_sync.gitcmd import git, rev  # noqa: E402
 
 COPY = ".chezmoitemplates/zsh/upstream.dot_zshrc"
 
@@ -74,6 +75,26 @@ class DriftTest(Fixture):
             drift(self.cfg, self.repo),
             [Drift(".chezmoiscripts/run_a.sh", ".chezmoiscripts/run_a.sh", "missing", None)],
         )
+
+    def test_pending_rewrite_expects_the_old_version(self):
+        old = self.upstream_commit("zshrc v2", {"dot_zshrc": "zshrc v2\n"})
+        self.mirror()
+        self.record(old, {COPY: "zshrc v2\n"})
+        # 上游 amend 了这个 commit：作者和作者时间不变，内容改了。
+        git("reset", "--quiet", "--hard", self.base, cwd=self.up)
+        os.environ["GIT_AUTHOR_NAME"] = "Upstream Author"
+        try:
+            git("cherry-pick", "--quiet", old, cwd=self.up)
+            write(self.up, "dot_zshrc", "zshrc v2b\n")
+            git("add", "-A", cwd=self.up)
+            git("commit", "--quiet", "--amend", "--no-edit", cwd=self.up)
+        finally:
+            os.environ["GIT_AUTHOR_NAME"] = ISOLATED_ENV["GIT_AUTHOR_NAME"]
+        new = rev("HEAD", self.up)
+        sync.update_mirror(self.cfg, "2026-01-02", accept_rewrite=True)
+        self.assertEqual(drift(self.cfg, self.repo), [])
+        write(self.repo, COPY, "zshrc v2b\n")
+        self.assertEqual(drift(self.cfg, self.repo), [Drift(COPY, "dot_zshrc", "content", new)])
 
 
 if __name__ == "__main__":
