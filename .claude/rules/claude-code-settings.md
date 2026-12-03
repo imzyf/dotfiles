@@ -109,8 +109,8 @@ auto-dream 按用户的决定在不开遥测的情况下打开。`claude` launch
 ## 模型、上下文和 statusline
 
 - 别名变量固定具体的 model ID：gateway 模式用的 Vertex 上，内置表把 `sonnet` 和 `haiku` 映射到 4.5 的模型，而且 gateway 的放行规则按精确 ID 匹配。固定 ID 也让升级不会移动别名，所以新一代模型发布时要重新核对。不要加 `[1m]`：固定的模型原生就是 1M。委派调用的地方只接受不带版本的别名，所以 model ID 只写在这些变量里。
-- `autoCompactWindow` 对所有模型都是 350K，在每周限额和压缩次数之间取舍：上游对 Opus 5.5 历史用量做的一次成本回放里，1M 的成本是 400K 的 1.2 倍，400K 以下每降 50K 大约省 3%，而压缩次数增长得更快。如果压缩明显影响长任务，或者每周限额不再是瓶颈，就调高。`/autocompact` 存在 `modelSettings` 下的值优先于它，即使是 `auto`；删掉那个条目，模型就回到 350K。
-- 用 `claude -p --output-format json` 里的 `modelUsage[].contextWindow` 或 statusline 的 `context_window.context_window_size` 测量上下文窗口；`autoCompactWindow` 和模型选择器里的 1M 标签都不代表它。`dot_claude/scripts/executable_statusline.sh` 自己负责压缩窗口的解析和分母；改 `autoCompactWindow` 时，两者都要更新和测试。
+- `CLAUDE_CODE_AUTO_COMPACT_WINDOW` 把所有模型的压缩窗口设为 350K，在每周限额和压缩次数之间取舍：上游对 Opus 5.5 历史用量做的一次成本回放里，1M 的成本是 400K 的 1.2 倍，400K 以下每降 50K 大约省 3%，而压缩次数增长得更快。如果压缩明显影响长任务，或者每周限额不再是瓶颈，就调高。按用户的决定用这个变量而不用 `autoCompactWindow` 设置，因为这里从不按模型或在会话中途调整窗口：变量优先于所有 `autoCompactWindow` 设置，所以 `/autocompact` 和 `/config` 改不了窗口，Claude Code 提示改用它自带的 auto window 时也不会出现。Bash tool 启动的进程会继承这个变量，所以用另一个配置目录嵌套运行的 `claude` 也在 350K 压缩，除非它 unset 这个变量；加载这份设置的运行无论如何都从设置里拿到它。
+- 用 `claude -p --output-format json` 里的 `modelUsage[].contextWindow` 或 statusline 的 `context_window.context_window_size` 测量上下文窗口；压缩窗口和模型选择器里的 1M 标签都不代表它。`dot_claude/scripts/executable_statusline.sh` 只从这个变量读取压缩窗口；窗口改回用设置配置时，要更新并测试它。
 - `promptCacheTtl: "1h"` 是给 gateway 模式的，否则它只缓存 5 分钟；订阅本来默认就是 1h。不要设置 `ENABLE_PROMPT_CACHING_1H`：它也会把 subagent、workflow 和辅助请求改成 1h，它们空闲的间隔很短，很少能赚回写入的额外费用。
 
 ## 集成

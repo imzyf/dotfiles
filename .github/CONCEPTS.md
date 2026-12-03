@@ -68,7 +68,7 @@ mbx 是本机的 Cargo 构建缓存。`~/.zshenv` 把它的 Cargo shim 放在 `~
 
 在已有机器上改 mbx 的[缓存目录](https://mr-boxington.jdx.dev/configuration)，要显式迁移旧缓存；只改设置会让旧数据留在回收范围之外。怀疑构建输出有问题时，在新的 target 目录里用 `MBX_VERIFY=1` 运行 [mbx 校验](https://mr-boxington.jdx.dev/troubleshooting)，让 Cargo 真的编译要检查的单元。
 
-上游的 `.chezmoiexternal.toml` 把 zsh 插件、TypeSafe 的 skill 和 rime-ice 的压缩包固定在指定 commit。上游用 Squirrel 运行 rime-ice，本机用微信输入法，所以 Rime 的配置和部署脚本按 `skip` 处理。`.chezmoiexternal.toml` 映射到 [`upstream.chezmoiexternal.toml`](../.chezmoitemplates/chezmoi/upstream.chezmoiexternal.toml) 副本，本地 [`.chezmoiexternal.toml.tmpl`](../.chezmoiexternal.toml.tmpl) 解析副本，删掉 `Library/Rime` 条目后输出其余的 external，副本里没有这个条目时用 `fail` 报错。
+上游的 `.chezmoiexternal.toml` 把 zsh 插件和 rime-ice 的压缩包固定在指定 commit。上游用 Squirrel 运行 rime-ice，本机用微信输入法，所以 Rime 的配置和部署脚本按 `skip` 处理。`.chezmoiexternal.toml` 映射到 [`upstream.chezmoiexternal.toml`](../.chezmoitemplates/chezmoi/upstream.chezmoiexternal.toml) 副本，本地 [`.chezmoiexternal.toml.tmpl`](../.chezmoiexternal.toml.tmpl) 解析副本，删掉 `Library/Rime` 条目后输出其余的 external，副本里没有这个条目时用 `fail` 报错。
 
 ## 仓库校验
 
@@ -170,6 +170,10 @@ Claude Code 设置、sandbox 和集成的决定写在 [`.claude/rules/claude-cod
 
 命令 sandbox 让 `bash` 工具和 `!` 命令在 [sandbox 策略](../private_dot_pi/private_agent/extensions/sandbox.json.tmpl)下运行，策略文件不存在时拒绝运行这些命令。策略不允许的工作，例如 apply chezmoi、Homebrew 或 launchd 服务，在 Pi 里批准那条命令后运行；`!` 命令没有这种批准，要在用 `--no-sandbox` 启动的 session 里运行。从另一个 agent 的 sandbox shell 里启动的 Pi 会拒绝运行命令，因为 Seatbelt 不能嵌套。
 
+`httpIdleTimeoutMs` 设为 600000，因为 gateway 的 Gemini 模型在第一个 token 之前不发响应头，这可能超过 5 分钟，Pi 默认的 300000 会结束这些请求；gateway 自己也等这么久。
+
+`shellCommandPrefix` 为 `bash` 工具和 `!` 命令导出 `GIT_EDITOR=true`，和 Claude Code 对自己 shell 的做法一样。这些命令没有终端，也没有默认超时，打开编辑器的 Git 命令，例如 `tag.gpgsign` 下不带 `-m` 的 `git tag`，会一直等到有人结束它；加上前缀后，它会立刻失败或使用 Git 的默认说明。
+
 Pi 的 `npmCommand` 对整个 `@earendil-works/*` scope 使用 npm 的[发布时间豁免](https://docs.npmjs.com/cli/v11/using-npm/config/#min-release-age-exclude)，因为 Pi 固定同一次发布里的兄弟包。豁免保持在 scope 级别，这些依赖可以一起更新，第三方包仍受本机的等待期约束。扩展包用同样的等待期和豁免检查自己的开发依赖，因为安装 Git 包时也会解析它们。
 
 `~/.pi/agent` 下的凭据、session、已安装的包和记录的信任决定都归运行时，所以这个目录绝不能整个纳入管理。两个托管的源目录保持 `private_`，以保留 0700 权限。gateway 的 base URL 来自 `.private.rcGatewayBaseUrl`；渲染出的模型文件用凭据命令读取 Maskey 条目，不包含密钥本身。
@@ -182,7 +186,7 @@ Pi 的 `npmCommand` 对整个 `@earendil-works/*` scope 使用 npm 的[发布时
 
 agent 操作网页用 Google Chrome Beta，由 [`chrome-agent`](../dot_local/bin/executable_chrome-agent) 用独立的 profile 和 127.0.0.1 上的 DevTools 端口启动，连接时不弹出需要有人点击的 `Allow remote debugging?`。它是另一个 app，而不是个人 Chrome 的另一个 profile：Chrome 在默认数据目录上忽略 `--remote-debugging-port`，在个人数据目录上开端口会暴露其中所有 profile，而 `Google Chrome.app` 的第二个实例和个人 Chrome 共用同一个 app 身份。这个 profile 里的 ChatGPT 和工作服务由用户在 setup 之后手动登录。
 
-每个 runtime 的 `chrome-agent` MCP server 通过 `chrome-agent` 运行，端口没有响应时它才启动浏览器。浏览器之后退出时，这些 server 和 Oracle 不会再启动它，而 command sandbox 里启动不了 Chromium，所以 agent 要在 sandbox 外运行 `chrome-agent`。`chrome-user` MCP server 用 `--autoConnect` 连接个人 Chrome，只用于需要用户个人账号或已打开标签页的任务，Chrome 每次连接的 Allow 提示保护这些登录。Claude Code 和 Pi 从[同一个片段](../.chezmoitemplates/mcp/servers.json)渲染 MCP server，Codex 从同一个条目渲染 `chrome-agent`，用自带的 Chrome 插件连接个人 Chrome。只有 Pi 把 server 的 `description` 展示给模型，所以该用哪个浏览器写在 [`local.md`](../.chezmoitemplates/agents/local.md) 的 Tools 里。
+每个 runtime 的 `chrome-agent` MCP server 通过 `chrome-agent` 运行，端口没有响应时它才启动浏览器。浏览器之后退出时，这些 server 和 Oracle 不会再启动它，而 command sandbox 里启动不了 Chromium，所以 agent 要在 sandbox 外运行 `chrome-agent`。macOS 开着「登录时重新打开窗口」时，会在登录后不带参数地用默认数据目录重新启动 Chrome Beta，并把它拉到前台一次；agent 从不用这个目录，所以 `chrome-agent` 启动浏览器前先让这个实例退出，遇到其他不在端口上应答的 Chrome Beta 时只报告，不让它退出。`chrome-user` MCP server 用 `--autoConnect` 连接个人 Chrome，只用于需要用户个人账号或已打开标签页的任务，Chrome 每次连接的 Allow 提示保护这些登录。Claude Code 和 Pi 从[同一个片段](../.chezmoitemplates/mcp/servers.json)渲染 MCP server，Codex 从同一个条目渲染 `chrome-agent`，用自带的 Chrome 插件连接个人 Chrome。只有 Pi 把 server 的 `description` 展示给模型，所以该用哪个浏览器写在 [`local.md`](../.chezmoitemplates/agents/local.md) 的 Tools 里。
 
 ## Rex 集成
 
@@ -228,7 +232,7 @@ Claude Code、Codex 和 Pi 共用的全局行为，在上游写成 [`.chezmoitem
 
 源文件只放本仓库自己写文字的 skill，本仓库的 skill 都跟随上游。上游 skill 文字的副本落后时没有任何提示，所以当本仓库需要给一个 CLI 写自己的规则时，它的 skill 在自己没覆盖的地方指向已安装版本的上游指南：`glab` 读取 `glab skills get glab` 输出的指南，`gh` 和 `oracle` 读取与已安装版本 tag 对应的上游 skill。这种 skill 不记录上游 tag，CLI 变化让它的文字过时时也没有提示。不要用 [GitLab CLI 的 skill 命令](https://docs.gitlab.com/cli/skills/install/)安装那份指南：它的 `--global` 范围会在 `~/.agents/skills` 里写一个同名 skill。只适合上游的 skill，本仓库跳过。
 
-工具自带、原样使用的 skill 不放进源文件，`~/.agents/skills/<name>` 通过工具文档说明的方式，使用跟随工具版本的那一份。[Homebrew 安装脚本](../.chezmoiscripts/run_onchange_before_install-brew-packages.sh.tmpl)运行 `mk skill install` 和 `sessidx skill install`，分别链接到 Maskey.app 里的 skill 和 Homebrew `share` 目录下的 skill，每次升级都会换成新版本自带的 skill。Rex 和 Rexume 的 skill 是手动运行 `rex skill setup` 和 `rexume install` 时写入的 stub，使用时从 `rex` 和 `rexume` 读取指南。这些命令都只在运行时安装一次，手动删掉的 skill 要等对应命令再次运行才会回来。Surge 只在文档里给出 skill 的路径，所以 [`symlink_surge`](../dot_agents/skills/symlink_surge) 把 `~/.agents/skills/surge` 链接到 Surge.app 里的 skill。TypeSafe 的 skill 说明的是线上 API，没有本地工具，所以 [`.chezmoiexternal.toml`](../.chezmoitemplates/chezmoi/upstream.chezmoiexternal.toml) 像 zsh 插件一样把它固定在上游的某个 commit。
+工具自带、原样使用的 skill 不放进源文件，`~/.agents/skills/<name>` 通过工具文档说明的方式，使用跟随工具版本的那一份。[Homebrew 安装脚本](../.chezmoiscripts/run_onchange_before_install-brew-packages.sh.tmpl)运行 `mk skill install` 和 `sessidx skill install`，分别链接到 Maskey.app 里的 skill 和 Homebrew `share` 目录下的 skill，每次升级都会换成新版本自带的 skill。Rex 和 Rexume 的 skill 是手动运行 `rex skill setup` 和 `rexume install` 时写入的 stub，使用时从 `rex` 和 `rexume` 读取指南。这些命令都只在运行时安装一次，手动删掉的 skill 要等对应命令再次运行才会回来。Surge 只在文档里给出 skill 的路径，所以 [`symlink_surge`](../dot_agents/skills/symlink_surge) 把 `~/.agents/skills/surge` 链接到 Surge.app 里的 skill。
 
 Claude Code 的 `auto` 模式下，skill 的 `allowed-tools` 让这个 skill 那一轮里它负责的具体命令前缀和工具跳过分类器审查。跨轮次或长期的授权在 `~/.claude/settings.json` 里，开放式命令和解释器命令仍走 sandbox 和分类器。Claude 拒绝了一条匹配的 skill 授权时，保持 skill 的约定，加一条有复现支持、范围最小的运行时例外。
 

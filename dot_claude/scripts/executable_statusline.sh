@@ -111,11 +111,6 @@ queue_extra_rate_row() {
   queue_row "Ex" "$extra_pct_raw" "$extra_reset" " ${dim}\$${extra_used}/\$${extra_limit}${reset}"
 }
 
-# Read by file, not --arg: settings.json can hold credentials in its env block,
-# and other processes can read a command's arguments
-settings_path="$HOME/.claude/settings.json"
-[ -r "$settings_path" ] || settings_path=/dev/null
-
 # ── Extract JSON data (single jq call) ──────────────────
 {
   read -r compact_at
@@ -132,46 +127,21 @@ settings_path="$HOME/.claude/settings.json"
   read -r claude_version
   read -r vertex
   read -r session_cost
-} < <(jq -r --rawfile settings "$settings_path" '
-  # Context % is measured against the token count where CC auto-compacts, which
-  # stdin does not carry. This mirrors CC 2.1.296 for the env and
-  # user settings.json inputs below; with auto-compact off, CC measures against
-  # the model window less the output reserve and ignores the settings window.
-  # Not modeled: project and local settings, an autoCompactEnabled left in
-  # ~/.claude.json by older CC versions, CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, model
-  # ids CC resolves through its model catalog rather than by spelling (an
-  # undated claude-opus-4), and the server and model-catalog defaults for the
-  # window and output budget, so a model with no autoCompactWindow configured
-  # may compact earlier than this shows.
+} < <(jq -r '
   def env_on($name): $ENV[$name] // "" | ascii_downcase | sub("^\\s+|\\s+$"; ""; "g") | IN("1", "true", "yes", "on");
-  # CC reads digit separators, as in 200_000, 200,000 or 200 000
-  def env_tokens($name): $ENV[$name] // "" | gsub("[_, \u00a0\u202f]"; "") | tonumber? // null | if . and . > 0 then floor else null end;
-  # CC drops a value outside its settings schema as if it were unset
-  def window_setting: if . == "auto" or (type == "number" and . == floor and . >= 100000 and . <= 1000000) then . else null end;
-  # CC matches modelSettings keys and the model id by canonical name, ignoring
-  # their [1m], dated, and Vertex spellings
-  def model_key: ascii_downcase | sub("(-[0-9]{8})?(@[0-9]{8})?(\\[1m\\])?$"; "");
-  ($settings | fromjson? // {}) as $s
-  | (.context_window.context_window_size // 200000) as $window
-  | ((env_on("DISABLE_COMPACT") or env_on("DISABLE_AUTO_COMPACT") or $s.autoCompactEnabled == false) | not) as $auto
-  | (.model.id // "" | model_key) as $model_key
-  # A per-model entry wins even when it is "auto", which leaves CC on its
-  # default; a canonical key beats an alias spelling of the same model
-  | ([$s.modelSettings // {} | to_entries[]
-      | select((.key | model_key) == $model_key and (.value.autoCompactWindow | window_setting))]
-     | sort_by(.key != $model_key) | first.value.autoCompactWindow
-       // ($s.autoCompactWindow | window_setting)) as $configured
-  | (env_tokens("CLAUDE_CODE_AUTO_COMPACT_WINDOW") | if . then [., 100000] | max else null end) as $env_window
-  | (if $env_window then $env_window
-     elif $auto and ($configured | type) == "number" then $configured
-     else $window end) as $compact_window
-  | ([$window, $compact_window] | min)
-      - ([env_tokens("CLAUDE_CODE_MAX_OUTPUT_TOKENS") // 20000, 20000] | min)
-      - (if $auto then 13000 else 0 end),
+  # Context % is measured against the token count where CC auto-compacts, which
+  # stdin does not carry: CLAUDE_CODE_AUTO_COMPACT_WINDOW, which CC passes to
+  # this script from the settings env and which outranks every autoCompactWindow
+  # setting, capped at the model window, less the min(max output tokens, 20000)
+  # plus 13000 buffer that CC reserves. A value jq cannot parse leaves Context
+  # unknown instead of failing the call, which would also drop the Vertex flag
+  # and send a gateway session to the subscription endpoints.
+  (($ENV.CLAUDE_CODE_AUTO_COMPACT_WINDOW // "") | tonumber? // null) as $window
+  | (if $window then ([.context_window.context_window_size, $window] | min) - 33000 else 0 end),
   # CC sends null until the first response after a start or a compaction. The
   # postTokens of the compaction record leaves out the system prompt, tools, and
   # re-attached files, so it cannot stand in for the real size.
-  (.context_window.current_usage != null),
+  (.context_window.current_usage != null and $window != null),
   (.context_window.current_usage.input_tokens // 0),
   (.context_window.current_usage.output_tokens // 0),
   (.context_window.current_usage.cache_creation_input_tokens // 0),
@@ -186,11 +156,6 @@ settings_path="$HOME/.claude/settings.json"
   (.cost.total_cost_usd | if . > 0 then . * 1000 | round | "$\(. / 1000 | floor).\(. % 1000 + 1000 | tostring | .[1:])" else "" end)
 ' <<< "$input")
 
-current=$(( input_tokens + output_tokens + cache_create + cache_read ))
-(( compact_at < 1 )) && compact_at=1
-pct_used=$(( current * 100 / compact_at ))
-(( pct_used > 100 )) && pct_used=100
-
 # ── LINE 1: Context % │ Dir:branch │ Model │ Effort ──
 dir_name="${cwd##*/}"
 
@@ -204,6 +169,8 @@ git_branch=$(git -C "$cwd" symbolic-ref --short HEAD 2>/dev/null) && {
 }
 
 if [ "$usage_known" = true ]; then
+  pct_used=$(( (input_tokens + output_tokens + cache_create + cache_read) * 100 / compact_at ))
+  (( pct_used > 100 )) && pct_used=100
   color_for_pct "$pct_used"
   line1="${sky}Context${reset} ${_pct_color}${pct_used}%${reset}"
 else
@@ -282,7 +249,28 @@ processes_dir="${cache_dir}/processes"
 retry_backoff_cold=300      # cold start or credential problem: retry soon
 cache_max_age_enabled=300   # 5 min when extra is active
 cache_max_age_disabled=10800 # 3h when extra is off (re-check if user enabled it)
+# Rows only the snapshot carries, such as a per-model weekly limit, would lag a
+# whole TTL. Usage under such a limit also counts toward 7d, so once 7d has
+# risen this many points past the snapshot, a snapshot at least this old is
+# refetched early; while usage is flat the endpoint sees no extra requests.
+early_refresh_points=5
+early_refresh_min_age=1800
 [ -d "$cache_dir" ] || mkdir -p -m 700 "$cache_dir"
+
+# Failure backoff. Marker: "token" = no credential, else HTTP status of the
+# last failure (000 = curl failed). Credential problems retry soon since CC
+# may refresh the OAuth token at any moment; other failures afford a full
+# TTL while a snapshot exists to render.
+retry_backed_off() {
+  [ -f "$retry_file" ] || return 1
+  local marker='' backoff=$retry_backoff_cold
+  IFS= read -r marker < "$retry_file" # no fork; marker has no trailing newline
+  case "$marker" in
+    token|401|403) ;;
+    *) [ -n "$usage_data" ] && backoff=$cache_max_age ;;
+  esac
+  (( _now - $(file_mtime "$retry_file") < backoff ))
+}
 
 # Decide refresh from on-disk state; refresh_usage_cache re-runs this under the
 # lock, since another session may have fetched or failed while this one queued
@@ -304,20 +292,7 @@ read_usage_state() {
     fi
     (( _now - usage_mtime < cache_max_age )) && needs_refresh=false
   fi
-  # Failure backoff. Marker: "token" = no credential, else HTTP status of the
-  # last failure (000 = curl failed). Credential problems retry soon since CC
-  # may refresh the OAuth token at any moment; other failures afford a full
-  # TTL while a snapshot exists to render.
-  if $needs_refresh && [ -f "$retry_file" ]; then
-    local marker=''
-    IFS= read -r marker < "$retry_file" # no fork; marker has no trailing newline
-    retry_backoff=$retry_backoff_cold
-    case "$marker" in
-      token|401|403) ;;
-      *) [ -n "$usage_data" ] && retry_backoff=$cache_max_age ;;
-    esac
-    (( _now - $(file_mtime "$retry_file") < retry_backoff )) && needs_refresh=false
-  fi
+  $needs_refresh && retry_backed_off && needs_refresh=false
 }
 read_usage_state
 
@@ -331,9 +306,11 @@ acquire_lock() {
   return 1
 }
 
-refresh_usage_cache() {
+refresh_usage_cache() { # [snapshot mtime an early refetch was decided on]
   acquire_lock || return
   read_usage_state
+  # An early refetch stands only while no session has fetched since the decision
+  [ "${1:-}" = "$usage_mtime" ] && ! retry_backed_off && needs_refresh=true
   if $needs_refresh; then
     # Orphans from ticks killed between mktemp and mv; only lock holders
     # create them, so sweeping while holding the lock is safe. set +f: the
@@ -402,14 +379,16 @@ elif [ "$live_limits" != "{}" ]; then
     changed_at=0
 fi
 
-merge_rate_limits() { # shared_json; sets process_record, merged_limits, and rate_rows
+merge_rate_limits() { # shared_json; sets process_record, merged_limits, refetch_early, and rate_rows
   {
     read -r process_record
     read -r merged_limits
+    read -r refetch_early
     IFS= read -r -d '' rate_rows
   } < <(jq -rn --arg live "$live_limits" --arg seen "$process_seen" --argjson changed_at "$changed_at" \
       --arg shared "$1" --arg api "$usage_data" --argjson api_at "$usage_mtime" --argjson now "$_now" \
-      --argjson stale_after "$cache_max_age_disabled" '
+      --argjson stale_after "$cache_max_age_disabled" \
+      --argjson early_points "$early_refresh_points" --argjson early_age "$early_refresh_min_age" '
     def epoch: if . then sub("(\\.[0-9]+)?(Z|[+-][0-9:]+)?$"; "") | strptime("%Y-%m-%dT%H:%M:%S") | mktime else null end;
     def win: if .used_percentage then {used_percentage: (.used_percentage | round), resets_at, observed_at: (.observed_at // 0), fresh: (.fresh // false)} else null end;
     def open: .resets_at == null or .resets_at > $now;
@@ -450,6 +429,12 @@ merge_rate_limits() { # shared_json; sets process_record, merged_limits, and rat
           then .[$k] = $pick else . end)) as $merged
     | (if $seen != "" and $record == $p then "" else $record | tojson end),
       (if $merged == $s then "" else $merged | tojson end),
+      # The merged 7d is the latest observation, so a lead over the snapshot
+      # is usage since the fetch
+      (($a.seven_day | win) as $snap
+        | $snap != null and ($a | keys | any(stdin_window | not))
+          and $merged.seven_day.used_percentage - $snap.used_percentage >= $early_points
+          and $now - $api_at >= $early_age),
       # observed_at dates the last change or fetch of a value. A tick refetches
       # the snapshot by the time it is $stale_after old (its longest TTL), so an
       # older value means the refetch failed or no session ticked, and a new
@@ -458,13 +443,24 @@ merge_rate_limits() { # shared_json; sets process_record, merged_limits, and rat
         | ($k | row_label), .used_percentage, (.resets_at // ""),
           (if $l[$k] then "live"
            elif $now - .observed_at >= $stale_after then "stale"
-           else "shared" end))
+           else "shared" end),
+          ($now - .observed_at
+            | if . < 60 then ""
+              elif . < 3600 then "\(. / 60 | floor)m"
+              elif . < 86400 then "\(. / 3600 | floor)h"
+              else "\(. / 86400 | floor)d" end))
   ' 2>/dev/null)
 }
 
 shared_data=''
 [ -f "$rate_file" ] && IFS= read -r shared_data < "$rate_file"
 merge_rate_limits "$shared_data"
+if [ "$refetch_early" = true ] && ! retry_backed_off; then
+  early_from=$usage_mtime
+  refresh_usage_cache "$early_from"
+  # Show and publish the new snapshot on this tick
+  [ "$usage_mtime" = "$early_from" ] || merge_rate_limits "$shared_data"
+fi
 # Replace the record whole: a torn one would make the next tick's replay look
 # new. tmp.* left by a killed tick ages out with the records.
 if [ -n "$process_record" ]; then
@@ -493,13 +489,14 @@ queue_row() { # label pct time suffix: single writer keeps the arrays aligned
   (( ${#1} > _label_w )) && _label_w=${#1}
   (( ${#t} > _time_w )) && _time_w=${#t}
 }
-queue_rate_row() { # label pct reset_epoch source
-  local label="$1" pct="$2" reset_epoch="$3" suffix=""
+queue_rate_row() { # label pct reset_epoch source age
+  local label="$1" pct="$2" reset_epoch="$3" suffix="" age=${5:+ $5}
   # ≈: the value did not come from this session's own stdin, which never
-  # carries scoped limits; ≋: it is past the snapshot's longest refetch interval
+  # carries scoped limits; ≋: it is past the snapshot's longest refetch
+  # interval. Either is followed by the time since the value was observed.
   case "$4" in
-    shared) suffix=" ${cache}≈${reset}" ;;
-    stale)  suffix=" ${cache}≋${reset}" ;;
+    shared) suffix=" ${cache}≈${age}${reset}" ;;
+    stale)  suffix=" ${cache}≋${age}${reset}" ;;
   esac
   # Zero only a confirmed-ended window: a reset in the past means the next
   # window starts empty, so current usage is 0%; an unknown resets_at keeps the
@@ -514,8 +511,8 @@ queue_rate_row() { # label pct reset_epoch source
   [ -n "$reset_epoch" ] && reset_time=$(date -j -r $(( (reset_epoch + 150) / 300 * 300 )) +"%m-%d %H:%M")
   queue_row "$label" "$pct" "$reset_time" "$suffix"
 }
-while IFS= read -r _label && IFS= read -r _pct && IFS= read -r _reset && IFS= read -r _source; do
-  queue_rate_row "$_label" "$_pct" "$_reset" "$_source"
+while IFS= read -r _label && IFS= read -r _pct && IFS= read -r _reset && IFS= read -r _source && IFS= read -r _age; do
+  queue_rate_row "$_label" "$_pct" "$_reset" "$_source" "$_age"
 done <<< "$rate_rows"
 (( extra_active )) && queue_extra_rate_row
 
