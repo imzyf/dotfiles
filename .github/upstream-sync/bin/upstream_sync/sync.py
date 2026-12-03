@@ -67,8 +67,11 @@ def archive(cfg: Config, old: str, today: str) -> str:
     return tag
 
 
-def update_mirror(cfg: Config, today: str) -> str:
-    """把上游快进到镜像分支。上游改写了历史时保留旧镜像并停下来，不覆盖。"""
+def update_mirror(cfg: Config, today: str, accept_rewrite: bool = False) -> str:
+    """把上游快进到镜像分支。
+
+    上游改写了历史时保留旧镜像的 tag。用户明确接受改写（accept_rewrite）时才把镜像移到改写后的历史，否则停下来，不覆盖。
+    """
     git("fetch", "--no-tags", "--quiet", cfg.url, cfg.upstream_ref, cwd=cfg.repo)
     new = rev("FETCH_HEAD", cfg.repo)
     old = rev(f"refs/heads/{cfg.mirror}", cfg.repo)
@@ -76,14 +79,23 @@ def update_mirror(cfg: Config, today: str) -> str:
         raise SyncError("fetch did not produce FETCH_HEAD")
     if old == new:
         return f"mirror {cfg.mirror} is up to date at {new[:9]}"
-    if old and not succeeds("merge-base", "--is-ancestor", old, new, cwd=cfg.repo):
+    rewritten = old is not None and not succeeds("merge-base", "--is-ancestor", old, new, cwd=cfg.repo)
+    if rewritten:
         tag = archive(cfg, old, today)
-        raise SyncError(
-            f"upstream history was rewritten: {old[:9]} is not an ancestor of {new[:9]}. "
-            f"Kept the old mirror as tag {tag} and stopped without updating {cfg.mirror}."
-        )
+        if not accept_rewrite:
+            raise SyncError(
+                f"upstream history was rewritten: {old[:9]} is not an ancestor of {new[:9]}. "
+                f"Kept the old mirror as tag {tag} and stopped without updating {cfg.mirror}. "
+                f"Rerun with --accept-rewrite to move {cfg.mirror} to the rewritten history."
+            )
     git("update-ref", f"refs/heads/{cfg.mirror}", new, old or ZERO_OID, cwd=cfg.repo)
-    return f"mirror {cfg.mirror} moved {old[:9] if old else '(new)'} -> {new[:9]}"
+    moved = f"mirror {cfg.mirror} moved {old[:9] if old else '(new)'} -> {new[:9]}"
+    if rewritten:
+        return (
+            f"{moved}, accepting rewritten upstream history; the old mirror stays as tag {tag}. "
+            f"Push {cfg.mirror} with --force-with-lease and {tag} in the same atomic push (design 6.2)."
+        )
+    return moved
 
 
 def recorded(cfg: Config, rev_range: str) -> set[str]:
@@ -335,12 +347,12 @@ def reset_ticket(cfg: Config) -> str | None:
     return f"reset {cfg.ticket} to {cfg.main}"
 
 
-def run_task(cfg: Config, today: str, update_mirror_first: bool = True) -> TaskResult:
+def run_task(cfg: Config, today: str, update_mirror_first: bool = True, accept_rewrite: bool = False) -> TaskResult:
     """准备任务的完整步骤（设计 5.2）。只改本地的镜像分支和工单分支，不 push。"""
     result = TaskResult()
     with lock(cfg.state_dir):
         if update_mirror_first:
-            result.messages.append(update_mirror(cfg, today))
+            result.messages.append(update_mirror(cfg, today, accept_rewrite))
         ensure_worktree(cfg)
         reset = reset_ticket(cfg)
         if reset:

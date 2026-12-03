@@ -132,10 +132,21 @@ class MirrorTest(Fixture):
         old = rev("upstream", self.repo)
         git("reset", "--quiet", "--hard", self.base, cwd=self.up)
         self.upstream_commit("rewritten", {"docs/notes.md": "other\n"})
-        with self.assertRaises(sync.SyncError):
+        with self.assertRaisesRegex(sync.SyncError, "--accept-rewrite"):
             sync.update_mirror(self.cfg, "2026-11-11")
         self.assertEqual(rev("upstream", self.repo), old)
         self.assertEqual(rev("upstream-archive/2026-11-11", self.repo), old)
+
+    def test_accepted_rewrite_moves_mirror_and_keeps_archive(self):
+        self.upstream_commit("next", {"docs/notes.md": "notes v2\n"})
+        sync.update_mirror(self.cfg, "2026-11-11")
+        old = self.rewrite("other\n")
+        with self.assertRaises(sync.SyncError):
+            sync.update_mirror(self.cfg, "2026-11-11")
+        message = sync.update_mirror(self.cfg, "2026-11-12", accept_rewrite=True)
+        self.assertIn("upstream-archive/2026-11-11", message)
+        self.assertEqual(rev("upstream", self.repo), rev("main", self.up))
+        self.assertEqual(self.archive_tags(), [f"upstream-archive/2026-11-11 {old}"])
 
     def rewrite(self, content):
         """上游从起点重写出一个新 commit，返回镜像分支上旧的末端。"""

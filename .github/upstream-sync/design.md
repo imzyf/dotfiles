@@ -24,6 +24,12 @@
 - fetch 到的结果快进到本地的 `upstream` 分支。处理会话收尾时，它和 `main` 一起 push 到 origin，`main` 上的 trailer 引用的上游 commit 在 origin 上总能找到。换一台机器时，`git fetch origin` 就会拿到它（R32）。完整的上游 commit 和 diff 都在这个分支上查看（R10）。
 - 镜像分支原样带着上游 `.github/workflows/` 里的 workflow。GitHub 收到 push 时会运行被 push 的分支自己带的 workflow。上游的 workflow 目前都只在 push 到 `main` 时触发，但上游随时可能修改（C10）。本仓库没有自己的 workflow，所以在仓库设置里关闭 GitHub Actions。
 - 如果上游改写了历史，快进会失败（C10）。这时准备任务停下来，把旧的 `upstream` 留成 tag `upstream-archive/<日期>`，然后在报告里提醒用户，不自动覆盖。已经有 `upstream-archive/*` 指向旧的 `upstream` 时沿用它，同一次改写遇到几次也只有一个 tag；当天的名字已经指向别的 commit 时，依次加 `-2`、`-3` 后缀。
+- 用户看过改写的内容、决定接受时，用 `upstream-sync prepare --accept-rewrite` 运行准备任务，`mirror` 命令也有这个选项。archive tag 照样保留，`upstream` 从旧的末端移到改写后的末端，更新时以旧的末端为期望值，期间被改动过就失败。之后照常准备。
+- 接受改写以后，`upstream` 在 origin 上不再能快进，`main` 的 trailer 引用的旧 commit 只能通过 archive tag 找到。所以这次收尾的 push 强制更新 `upstream`，期望值写明 origin 上原来的 commit（用 `git ls-remote origin refs/heads/upstream` 查到），不依赖可能被后台 fetch 更新的远程跟踪分支；新的 archive tag 放在同一次 `--atomic` push 里，origin 上不会出现 `upstream` 已经改写、旧 commit 却找不到的状态：
+
+  ```
+  git push --atomic --force-with-lease=upstream:<origin 上原来的 upstream> origin main upstream refs/tags/upstream-archive/<日期>
+  ```
 - 保存镜像的主要原因是 R36：本地 commit 用上游 commit 的 hash 引用原改动，上游即使改写历史或者删库，这些 hash 在本仓库里也仍然能查到。
 
 ## 3. 处理方式规则
@@ -194,7 +200,7 @@ Upstream-Decision: pending
    - 不做整体 apply，因为整体 apply 会覆盖和这次同步无关的机器上的改动，比如手动改过、还没收进仓库的配置。所有命令都带 `--exclude=encrypted`：apply 加密文件需要解密，只能由用户来做；上游的加密文件本来就归入不需要（C4），排除它们不会漏掉同步的内容。
 3. 对上一步的范围运行 `chezmoi apply --exclude=encrypted`。
 4. 验证（R27）：重新生成 chezmoi 配置并渲染，和合并前对比，确认本地差异仍然生效；列出要手动做的事，比如重新运行 `chezmoi init`、重启服务、删除上游已经删掉的文件在机器上的部署结果。
-5. 把 worktree 切回工单分支，运行准备任务：它把工单分支重置到合并后的 `main`，按当前规则重新准备剩下的待处理 commit（5.2）。然后把 `main` 和镜像分支一起 push 到 origin（第 2 节）。
+5. 把 worktree 切回工单分支，运行准备任务：它把工单分支重置到合并后的 `main`，按当前规则重新准备剩下的待处理 commit（5.2）。然后把 `main` 和镜像分支一起 push 到 origin（第 2 节），接受过上游改写时连同新的 archive tag 一起强制 push。
 
 这样每次会话处理的改动当次就生效（R21），没处理的留在工单里。每个 merge commit 对应一次会话，能看出哪些改动是同一次同步进来的。
 

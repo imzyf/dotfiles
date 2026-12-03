@@ -14,6 +14,7 @@ from .gitcmd import GitError, git
 from .rules import REGISTERED, Report
 
 DEFAULT_WORKTREE = os.path.expanduser("~/Code/worktrees/chezmoi-upstream-sync")
+ACCEPT_REWRITE_HELP = "move the mirror branch to upstream's rewritten history instead of stopping"
 
 
 def config() -> sync.Config:
@@ -62,7 +63,7 @@ def cmd_drift(cfg: sync.Config, args: argparse.Namespace) -> int:
 
 
 def cmd_mirror(cfg: sync.Config, args: argparse.Namespace) -> int:
-    print(sync.update_mirror(cfg, datetime.date.today().isoformat()))
+    print(sync.update_mirror(cfg, datetime.date.today().isoformat(), args.accept_rewrite))
     return 0
 
 
@@ -94,7 +95,9 @@ def cmd_affected(cfg: sync.Config, args: argparse.Namespace) -> int:
 
 
 def cmd_prepare(cfg: sync.Config, args: argparse.Namespace) -> int:
-    result = sync.run_task(cfg, datetime.date.today().isoformat(), update_mirror_first=not args.no_mirror)
+    result = sync.run_task(
+        cfg, datetime.date.today().isoformat(), update_mirror_first=not args.no_mirror, accept_rewrite=args.accept_rewrite
+    )
     if result.report:
         print_report(result.report)
     for line in result.messages:
@@ -111,13 +114,16 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check", help="validate the rules file and check that every upstream and local file has a handling")
     sub.add_parser("drift", help="list followed files in the current checkout that differ from upstream")
-    sub.add_parser("mirror", help="fast-forward the local mirror branch from upstream")
+    mirror = sub.add_parser("mirror", help="fast-forward the local mirror branch from upstream")
+    mirror.add_argument("--accept-rewrite", action="store_true", help=ACCEPT_REWRITE_HELP)
     sub.add_parser("pending", help="list upstream commits that are not in main yet")
     affected_cmd = sub.add_parser("affected", help="list targets whose rendered content differs between two commits")
     affected_cmd.add_argument("old")
     affected_cmd.add_argument("new")
     prepare = sub.add_parser("prepare", help="prepare pending upstream commits on the ticket branch")
-    prepare.add_argument("--no-mirror", action="store_true", help="skip updating the mirror branch")
+    mirror_options = prepare.add_mutually_exclusive_group()
+    mirror_options.add_argument("--no-mirror", action="store_true", help="skip updating the mirror branch")
+    mirror_options.add_argument("--accept-rewrite", action="store_true", help=ACCEPT_REWRITE_HELP)
     args = parser.parse_args(argv)
     handlers = {"affected": cmd_affected, "check": cmd_check, "drift": cmd_drift, "mirror": cmd_mirror, "pending": cmd_pending, "prepare": cmd_prepare}
     try:
