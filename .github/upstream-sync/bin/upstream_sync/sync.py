@@ -49,6 +49,24 @@ def lock(state_dir: str) -> Iterator[None]:
         handle.close()
 
 
+def archive(cfg: Config, old: str, today: str) -> str:
+    """返回指向旧镜像的 upstream-archive tag。同一次改写被多次遇到时沿用已有的 tag。"""
+    existing = git(
+        "for-each-ref", "--points-at", old, "--format=%(refname:strip=2)", "refs/tags/upstream-archive/",
+        cwd=cfg.repo,
+    ).split()
+    if existing:
+        return existing[0]
+    tag = f"upstream-archive/{today}"
+    n = 2
+    while rev(f"refs/tags/{tag}", cfg.repo):
+        tag = f"upstream-archive/{today}-{n}"
+        n += 1
+    # tag.gpgSign 会把它变成要写说明的签名 tag，后台运行时无法输入。
+    git("tag", "--no-sign", tag, old, cwd=cfg.repo)
+    return tag
+
+
 def update_mirror(cfg: Config, today: str) -> str:
     """把上游快进到镜像分支。上游改写了历史时保留旧镜像并停下来，不覆盖。"""
     git("fetch", "--no-tags", "--quiet", cfg.url, cfg.upstream_ref, cwd=cfg.repo)
@@ -59,10 +77,7 @@ def update_mirror(cfg: Config, today: str) -> str:
     if old == new:
         return f"mirror {cfg.mirror} is up to date at {new[:9]}"
     if old and not succeeds("merge-base", "--is-ancestor", old, new, cwd=cfg.repo):
-        tag = f"upstream-archive/{today}"
-        if rev(f"refs/tags/{tag}", cfg.repo) is None:
-            # tag.gpgSign 会把它变成要写说明的签名 tag，后台运行时无法输入。
-            git("tag", "--no-sign", tag, old, cwd=cfg.repo)
+        tag = archive(cfg, old, today)
         raise SyncError(
             f"upstream history was rewritten: {old[:9]} is not an ancestor of {new[:9]}. "
             f"Kept the old mirror as tag {tag} and stopped without updating {cfg.mirror}."

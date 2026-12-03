@@ -23,7 +23,7 @@
 - 准备任务用 URL 直接 fetch `https://github.com/liby/dotfiles` 的 `main`，不配置 remote（C5）。
 - fetch 到的结果快进到本地的 `upstream` 分支。处理会话收尾时，它和 `main` 一起 push 到 origin，`main` 上的 trailer 引用的上游 commit 在 origin 上总能找到。换一台机器时，`git fetch origin` 就会拿到它（R32）。完整的上游 commit 和 diff 都在这个分支上查看（R10）。
 - 镜像分支原样带着上游 `.github/workflows/` 里的 workflow。GitHub 收到 push 时会运行被 push 的分支自己带的 workflow。上游的 workflow 目前都只在 push 到 `main` 时触发，但上游随时可能修改（C10）。本仓库没有自己的 workflow，所以在仓库设置里关闭 GitHub Actions。
-- 如果上游改写了历史，快进会失败（C10）。这时准备任务停下来，把旧的 `upstream` 留成 tag `upstream-archive/<日期>`，然后在报告里提醒用户，不自动覆盖。
+- 如果上游改写了历史，快进会失败（C10）。这时准备任务停下来，把旧的 `upstream` 留成 tag `upstream-archive/<日期>`，然后在报告里提醒用户，不自动覆盖。已经有 `upstream-archive/*` 指向旧的 `upstream` 时沿用它，同一次改写遇到几次也只有一个 tag；当天的名字已经指向别的 commit 时，依次加 `-2`、`-3` 后缀。
 - 保存镜像的主要原因是 R36：本地 commit 用上游 commit 的 hash 引用原改动，上游即使改写历史或者删库，这些 hash 在本仓库里也仍然能查到。
 
 ## 3. 处理方式规则

@@ -137,6 +137,40 @@ class MirrorTest(Fixture):
         self.assertEqual(rev("upstream", self.repo), old)
         self.assertEqual(rev("upstream-archive/2026-11-11", self.repo), old)
 
+    def rewrite(self, content):
+        """上游从起点重写出一个新 commit，返回镜像分支上旧的末端。"""
+        old = rev("upstream", self.repo)
+        git("reset", "--quiet", "--hard", self.base, cwd=self.up)
+        self.upstream_commit("rewritten", {"docs/notes.md": content})
+        return old
+
+    def archive_tags(self):
+        return git("tag", "--list", "upstream-archive/*", "--format=%(refname:strip=2) %(objectname)", cwd=self.repo).splitlines()
+
+    def test_rewrite_seen_again_reuses_its_archive_tag(self):
+        self.upstream_commit("next", {"docs/notes.md": "notes v2\n"})
+        sync.update_mirror(self.cfg, "2026-11-11")
+        old = self.rewrite("other\n")
+        for today in ("2026-11-11", "2026-11-12"):
+            with self.assertRaisesRegex(sync.SyncError, "upstream-archive/2026-11-11"):
+                sync.update_mirror(self.cfg, today)
+        self.assertEqual(self.archive_tags(), [f"upstream-archive/2026-11-11 {old}"])
+
+    def test_second_rewrite_on_the_same_day_gets_its_own_tag(self):
+        self.upstream_commit("next", {"docs/notes.md": "notes v2\n"})
+        sync.update_mirror(self.cfg, "2026-11-11")
+        first = self.rewrite("other\n")
+        with self.assertRaises(sync.SyncError):
+            sync.update_mirror(self.cfg, "2026-11-11")
+        git("update-ref", "refs/heads/upstream", rev("main", self.up), cwd=self.repo)
+        second = self.rewrite("third\n")
+        with self.assertRaisesRegex(sync.SyncError, "upstream-archive/2026-11-11-2"):
+            sync.update_mirror(self.cfg, "2026-11-11")
+        self.assertEqual(
+            self.archive_tags(),
+            [f"upstream-archive/2026-11-11 {first}", f"upstream-archive/2026-11-11-2 {second}"],
+        )
+
 
 class PrepareTest(Fixture):
     def prepare(self):
