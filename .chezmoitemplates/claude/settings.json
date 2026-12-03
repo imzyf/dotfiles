@@ -1,6 +1,7 @@
 {{- $settings := includeTemplate "claude/upstream.settings.json" . | fromJson -}}
-{{- /* board 在 sandbox 外运行：它的事项仓库在 BOARD_DATA_DIR，不在任何项目的工作目录里，sandbox 里写不进去。上游没有 excludedCommands 时报错。 */ -}}
+{{- /* board 在 sandbox 外运行：它的事项仓库在 BOARD_DATA_DIR，不在任何项目的工作目录里，sandbox 里写不进去。~/Projects/saas/one.noindex 放 ~/Projects/saas/one 的 worktree，sandbox 可以写。上游没有 excludedCommands 或 filesystem.allowWrite 时报错。 */ -}}
 {{- $sandbox := dig "sandbox" nil $settings -}}
-{{- if or (not $sandbox) (not (hasKey $sandbox "excludedCommands")) }}{{ fail "claude/upstream.settings.json changed sandbox.excludedCommands; update the board override in claude/settings.json" }}{{ end -}}
+{{- if or (not $sandbox) (not (hasKey $sandbox "excludedCommands")) (not (hasKey (dig "filesystem" dict $sandbox) "allowWrite")) }}{{ fail "claude/upstream.settings.json changed sandbox.excludedCommands or sandbox.filesystem.allowWrite; update the override in claude/settings.json" }}{{ end -}}
 {{- $_ := set $sandbox "excludedCommands" (append $sandbox.excludedCommands "board:*") -}}
+{{- $_ = set $sandbox.filesystem "allowWrite" (append $sandbox.filesystem.allowWrite "~/Projects/saas/one.noindex") -}}
 {{ toPrettyJson $settings }}

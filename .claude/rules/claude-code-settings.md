@@ -82,6 +82,7 @@ auto-dream 按用户的决定在不开遥测的情况下打开。`claude` launch
 
 - `~/.codex` 给 sandbox 里管理 Codex 状态的工具用，比如 `gh skill update --agent codex`；codex 本身被排除，在 sandbox 外运行。sandbox 里的写入因此也能改 chezmoi 管理的 `~/.codex/config.toml`，那里出现说不清来源的 drift 时要当作可疑。
 - `~/.claude`、`~/.pi`、`~/.local/bin` 和 `~/.local/state/rexume` 按用户的决定加入：agent 的 session 存储（比如项目移动后给 Pi 的 session 目录改名）、工具入口，以及 `rexume task` 从 sandbox 里的 shell 写入、Pi 也共用的 Rexume 状态。写进这些地方的部分内容之后会在 sandbox 外运行，用户接受了这个代价，两个运行时都是。Claude 在 `~/.claude` 里的内置写入禁止仍然生效，`~/.pi/agent/auth.json` 这样的凭据文件由 guard 保护，不靠 sandbox。
+- `~/.claude/settings.json` 的覆盖层按用户的决定加入 `~/Projects/saas/one.noindex`，那里放 `~/Projects/saas/one` 的 worktree。只有 Claude Code 加了这个路径。每个 worktree 的 `.git` 文件也因此可写，而 Claude 只在工作目录里保护 `.git`，被排除的 `git` 在 sandbox 外读取它指向的 Git 目录。
 - `/private/tmp/claude-<uid>` 是 Claude 的 sandbox `TMPDIR`，让 Pi worker 写入 Claude Code 编排者分给它们的结果文件。Claude 换了这个目录时跟着改。
 - `~/.config` 下只有[凭据目录登记表](../../.chezmoitemplates/sandbox/credential-directories.json)里标记 `allowWrite` 的各工具目录可写，给在那里保存自己 session 的 CLI 用：sandbox 里的 OAuth 刷新如果轮换了 refresh token 却存不回去，session 就丢了。`~/.config` 的其余部分按用户的决定保持只读：那里有在 sandbox 外运行的 Git、shell 和终端配置，sandbox 里写入的内容会在 sandbox 外生效。对它的写入，比如用户要求的修改，走提权流程。登记表也把这些目录声明给 [guard](../../.github/CONCEPTS.md#agent-guard)，因为可写意味着 agent 能读到里面的 session，只有 guard 能拒绝这些读取。上游用 `.github/tests/` 里的测试拒绝共享可写列表里出现 `~/.config` 条目，本仓库只观察这些测试，不运行，所以改这个列表时要自己检查。
 - `~/Code/worktrees` 来自上游共享指令里给长期保留的 worktree 指定的目录，随共享列表跟随上游；本地全局指令没有指定这个目录。
