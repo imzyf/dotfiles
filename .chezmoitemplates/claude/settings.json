@@ -4,4 +4,8 @@
 {{- if or (not $sandbox) (not (hasKey $sandbox "excludedCommands")) (not (hasKey (dig "filesystem" dict $sandbox) "allowWrite")) }}{{ fail "claude/upstream.settings.json changed sandbox.excludedCommands or sandbox.filesystem.allowWrite; update the override in claude/settings.json" }}{{ end -}}
 {{- $_ := set $sandbox "excludedCommands" (append $sandbox.excludedCommands "board:*") -}}
 {{- $_ = set $sandbox.filesystem "allowWrite" (append $sandbox.filesystem.allowWrite "~/Projects/saas/one.noindex") -}}
+{{- /* 本地不启用 superlogical MCP server，去掉它的工具权限。上游已经没有这条权限时报错。 */ -}}
+{{- $allow := dig "permissions" "allow" list $settings -}}
+{{- if not (has "mcp__superlogical__*" $allow) }}{{ fail "claude/upstream.settings.json no longer allows mcp__superlogical__*; update the override in claude/settings.json" }}{{ end -}}
+{{- $_ = set $settings.permissions "allow" (without $allow "mcp__superlogical__*") -}}
 {{ toPrettyJson $settings }}
