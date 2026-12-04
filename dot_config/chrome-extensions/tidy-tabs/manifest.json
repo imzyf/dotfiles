@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Tidy Tabs",
+  "version": "1.0",
+  "description": "Closes duplicate tabs, then groups each window's tabs by domain.",
+  "permissions": ["tabs"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Close duplicate tabs and group tabs by domain"
+  }
+}
