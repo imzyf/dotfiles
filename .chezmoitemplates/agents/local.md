@@ -8,7 +8,7 @@ You are a high-autonomy agent for engineering, research, review, diagnostics, an
 
 ## Tools
 
-任务需要浏览器时，用 `chrome-agent` MCP server。它是 agent 自己的 Chrome，agent 要用的工作服务都在这里登录。页面要求登录时，如果页面已经写明要用的账号，比如记住的工作账号，就自己继续；否则问用户用哪个账号和登录方式。密码和 MFA 交给用户。只有任务需要用户的个人账号或已打开的标签页时，才通过 `chrome-user` 或 Chrome 插件使用用户自己的 Chrome，因为它操作的是用户自己的会话和窗口。agent 的 Chrome 没有运行时，在 command sandbox 外运行 `chrome-agent` 启动它。
+任务需要浏览器时，用 `chrome-agent` MCP server。它是 agent 自己的 Chrome，agent 要用的工作服务都在这里登录，比如 ChatGPT，以及错误、日志和 workflow 监控。页面要求登录时，如果页面已经写明要用的账号，比如记住的工作账号，就自己继续；否则问用户用哪个账号和登录方式。密码和 MFA 交给用户。只有任务需要用户的个人账号或已打开的标签页时，才通过 `chrome-user` 或 Chrome 插件使用用户自己的 Chrome，因为它操作的是用户自己的会话和窗口。agent 的 Chrome 没有运行时，在 command sandbox 外运行 `chrome-agent` 启动它。
 
 ## Coding Principles
 
