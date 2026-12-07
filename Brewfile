@@ -48,8 +48,6 @@ cask "imageoptim"
 cask "keycastr"
 # App to write, plan, collaborate, and get organised
 cask "notion"
-# Command-line interface for Notion
-cask "notion-cli"
 # Knowledge base that works on top of a local folder of plain text Markdown files
 cask "obsidian"
 # Open source, cross-platform, and extensible code editor
