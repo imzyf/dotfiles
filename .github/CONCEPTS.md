@@ -68,7 +68,7 @@ mbx 是本机的 Cargo 构建缓存。`~/.zshenv` 把它的 Cargo shim 放在 `~
 
 在已有机器上改 mbx 的[缓存目录](https://mr-boxington.jdx.dev/configuration)，要显式迁移旧缓存；只改设置会让旧数据留在回收范围之外。怀疑构建输出有问题时，在新的 target 目录里用 `MBX_VERIFY=1` 运行 [mbx 校验](https://mr-boxington.jdx.dev/troubleshooting)，让 Cargo 真的编译要检查的单元。
 
-上游的 `.chezmoiexternal.toml` 把 zsh 插件和 rime-ice 的压缩包固定在指定 commit。上游用 Squirrel 运行 rime-ice，本机用微信输入法，所以 Rime 的配置和部署脚本按 `skip` 处理。`.chezmoiexternal.toml` 映射到 [`upstream.chezmoiexternal.toml`](../.chezmoitemplates/chezmoi/upstream.chezmoiexternal.toml) 副本，本地 [`.chezmoiexternal.toml.tmpl`](../.chezmoiexternal.toml.tmpl) 解析副本，删掉 `Library/Rime` 条目后输出其余的 external，副本里没有这个条目时用 `fail` 报错。
+上游的 `.chezmoiexternal.toml` 把 zsh 插件和 rime-ice 的压缩包固定在指定 commit，[Rex 插件](#rex-集成)的 Git 仓库则跟踪 `main`，不固定版本。上游用 Squirrel 运行 rime-ice，本机用微信输入法，所以 Rime 的配置和部署脚本按 `skip` 处理。`.chezmoiexternal.toml` 映射到 [`upstream.chezmoiexternal.toml`](../.chezmoitemplates/chezmoi/upstream.chezmoiexternal.toml) 副本，本地 [`.chezmoiexternal.toml.tmpl`](../.chezmoiexternal.toml.tmpl) 解析副本，删掉 `Library/Rime` 条目后输出其余的 external，副本里没有这个条目时用 `fail` 报错。
 
 ## 仓库校验
 
@@ -150,9 +150,9 @@ Claude Code 设置、sandbox 和集成的决定写在 [`.claude/rules/claude-cod
 
 ### Pi 配置
 
-`~/.pi/agent/models.json` 整份管理，`~/.pi/agent/settings.json` 只管理一部分。[设置 modifier](../private_dot_pi/private_agent/modify_private_settings.json) 替换[设置片段](../.chezmoitemplates/pi/settings.json)声明的每个顶层 key，包括整个 `modelThinkingLevels`，保留没声明的 key。apply 有意覆盖在 UI 里保存的启动默认值和各模型默认值，让多台设备共用源文件的配置。
+`~/.pi/agent/models.json` 和 `keybindings.json` 整份管理，`~/.pi/agent/settings.json` 只管理一部分。[设置 modifier](../private_dot_pi/private_agent/modify_private_settings.json) 替换[设置片段](../.chezmoitemplates/pi/settings.json)声明的每个顶层 key，包括整个 `modelThinkingLevels`，保留没声明的 key。apply 有意覆盖在 UI 里保存的启动默认值和各模型默认值，让多台设备共用源文件的配置。
 
-临时的 `/model` 和 `/thinking` 选择仍然可用。apply 设置后，先 `/reload`，再用 `/model` 重新选模型，thinking 默认值才生效；resume 一个 session 可能恢复它记录的模型和 thinking 级别。`defaultProjectTrust = "always"` 有意让每个目录都加载项目本地的设置、资源、包和扩展，不弹信任提示。`tuiMode = "regular"` 把选中文字交给终端，因为 fullscreen 模式的 Pi 在它运行的机器上复制选中的内容，在 Mac 上看别处托管的 session 时拿不到；Pi 在宽度变化后会重绘对话，所以调整窗口大小不会留下错位。
+临时的 `/model` 和 `/thinking` 选择仍然可用。apply 设置后，先 `/reload`，再用 `/model` 重新选模型，thinking 默认值才生效；resume 一个 session 可能恢复它记录的模型和 thinking 级别。`defaultProjectTrust = "always"` 有意让每个目录都加载项目本地的设置、资源、包和扩展，不弹信任提示。`tuiMode = "fullscreen"` 让输入框固定在底部，不跟着对话滚动，鼠标选中由 Pi 自己处理。Pi 默认只在 SSH 或 Mosh session 里通过 OSC 52 把复制的内容发给正在显示它的终端，在另一台 Mac 上查看的 Rex pane 不属于这两种，所以 [`dot_zshenv`](../dot_zshenv) 设置 `PI_CLIPBOARD_OSC52=1`。`fullscreenCopyOnSelect = false` 让选中文字时不覆盖剪贴板，[`keybindings.json`](../private_dot_pi/private_agent/private_keybindings.json) 给 Pi 的复制加上 Cmd+C。Rex 自己没有选中内容时，[引用 action](https://github.com/Entwining/rex-plugins/blob/main/quote_selection.lua) 在 fullscreen Pi 里按 Alt+Shift+Q，由 Pi 扩展包把 Pi 的选中内容插进输入框。
 
 本仓库把 Pi 的 [`enabledModels`](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/settings.md#model-and-thinking) 限制在 `rc-gateway/**` 和 `modelOverrides` 里的 `anthropic` 模型，不开放整个内置目录。[共享的模型覆盖](../.chezmoitemplates/pi/model-overrides.json)同时提供 Anthropic 的 `modelOverrides` 和 `enabledModels` 里的 `anthropic/` 条目。改了范围后要开新 session（`/new` 或新的 `pi` 进程），只 `/reload` 不会生效。gateway 的模式要保留 `**`，因为它的模型 ID 里有 `vendor/model` 形式的斜杠。
 
@@ -192,7 +192,7 @@ agent 操作网页用 Google Chrome Beta，由 [`chrome-agent`](../dot_local/bin
 
 [偏好脚本](../.chezmoiscripts/run_onchange_after_setup-rex.sh.tmpl)是覆盖层：去掉上游的终端字体、回退字体、pane 密度、不活动 pane 的背景透明度、提示音、Dock 角标、行高和几项复制与选区效果，让它们保持 Rex 的默认值，再写入本机的外观、字号和标签图标着色，其余设置照用上游。主题用 Rex 的默认值，偏好脚本和 `setup-rex` 都不设置。其中 `Workspace.experiments.*` 是实验功能，需要开启开发者模式。app 启动时读取这些设置，所以改完要重新打开 app，Rex Server 和它运行的程序保持不动。主题文件和 session 状态不写进源文件。
 
-[Lua 配置](../dot_config/rex/init.lua)跟随上游，改动由[重新加载脚本](../.chezmoiscripts/run_onchange_after_reload-rex-config.sh.tmpl)让正在运行的 Rex Server 重新读取，不用重启 server。`Cmd+W` 和 `Option+Cmd+W` 关闭 pane 或 tab 前，先做[前台进程确认](../dot_config/rex/actions/confirm_close.lua)，不向 Rex 报告活动的程序也会被问到；原生的关闭按钮和菜单仍用 Rex 按活动判断的确认，可能不问就关掉这类程序。Lua 配置还关掉了 Rex 对 claude、codex、opencode 的内置恢复规则，所以 Rex server 重启后，这些会话只由 Rexume 恢复，Rexume 没有运行时，这类 pane 恢复成一个 shell。
+[Lua 配置](../dot_config/rex/init.lua)跟随上游，把按键绑定到 [Rex Plugins](https://github.com/Entwining/rex-plugins) 里的 action。[external](../.chezmoiexternal.toml.tmpl) 把这个仓库 clone 到 `~/.config/rex/rex-plugins`，超过一天后的第一次 apply 时拉取，`chezmoi apply -R` 立刻拉取；插件的改动在那个仓库里做。每次 apply 最后都运行[重新加载脚本](../.chezmoiscripts/run_after_reload-rex-config.sh)，让正在运行的 Rex Server 重新读取，不用重启 server。`Cmd+W` 和 `Option+Cmd+W` 关闭 pane 或 tab 前，先做[前台进程确认](https://github.com/Entwining/rex-plugins/blob/main/confirm_close.lua)，不向 Rex 报告活动的程序也会被问到；原生的关闭按钮和菜单仍用 Rex 按活动判断的确认，可能不问就关掉这类程序。Lua 配置还关掉了 Rex 对 claude、codex、opencode 的内置恢复规则，所以 Rex server 重启后，这些会话只由 Rexume 恢复，Rexume 没有运行时，这类 pane 恢复成一个 shell。
 
 [`setup-rex`](../dot_local/bin/executable_setup-rex.tmpl) 是覆盖层：去掉上游导入主题的那段，让 Rex 使用默认主题，其余照用上游。apply 只部署，不运行。新机器上 apply 完成、Homebrew 装好 `codex` 后，从普通的 Rex pane 里在 sandbox 外运行一次：它用 `rex skill setup --session-naming=false` 安装 Rex 的 skill，再运行 `rexume install` 安装 Rexume。Rexume 的安装程序写入 `~/Library/LaunchAgents`，它的 daemon 沿用运行时那个 shell 的 PATH 来找到 `codex`。
 
