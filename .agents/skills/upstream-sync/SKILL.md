@@ -5,7 +5,7 @@ description: Process this repository's upstream sync ticket, the local `upstream
 
 # Upstream sync
 
-The workflow implements `.github/upstream-sync/design.md`; requirement numbers such as R17 come from `.github/upstream-sync/requirements.md`. Read the matching design section when a case below does not cover the situation.
+The workflow and the requirement numbers such as R17 are defined in `.github/upstream-sync/README.md`. Read its matching design section when a case below does not cover the situation.
 
 ## Safety rules
 
