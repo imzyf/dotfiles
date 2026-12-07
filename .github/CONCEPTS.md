@@ -88,7 +88,9 @@ JSON 和 TOML modifier 在解析后的值已经一致时原样输出输入，所
 
 chezmoi 源文件管理可移植、长期的偏好，包括已经形成的操作习惯，前提是它们应在多台机器间保持一致。和默认值相同的便利设置不写出来，除非显式值用来守住仓库边界，或者抵消观察到的回写漂移。生成的运行时状态、机器特定的路径和在别处同步的设置，仍由原来的系统管理。
 
-[macOS 设置脚本](../.chezmoiscripts/run_onchange_after_setup-macos-defaults.sh)由本仓库维护，管理 Apple 自带的偏好，每个 key 的含义写在旁边的注释里。首选语言用整个数组写入，手动添加的语言在重跑后不会保留；语言、区域和外观在下次登录时生效，不在当前会话生效。上游另有脚本管理第三方 app 偏好、登录项和通知等设置，本仓库都不部署。
+[macOS 设置脚本](../.chezmoiscripts/run_onchange_after_setup-macos-defaults.sh)由本仓库维护，管理 Apple 自带的偏好，每个 key 的含义写在旁边的注释里。首选语言用整个数组写入，手动添加的语言在重跑后不会保留；语言、区域和外观在下次登录时生效，不在当前会话生效。上游另有脚本管理第三方 app 偏好和登录项，本仓库不部署。
+
+[通知脚本](../.chezmoiscripts/run_after_setup-macos-notifications.py)在每次 apply 后把脚本里列出的 App 的通知设置改成写定的值，只改写出的字段，其余 App 不管。列出的 App 还没注册通知时，脚本只提示先启动它们。这些设置和通知注册数据存在 usernoted 的 group container 里，macOS 只允许宿主 app 有完全磁盘访问权限的终端读取，没有这个权限时 apply 会在这一步停下。存储里的值一致不能证明 usernoted 已经用上了它们，所以脚本在两次 apply 之间保留待重启 usernoted 的标记。flags 的位布局是 macOS 私有的，给脚本加新的 macOS 大版本之前，要先对照系统设置重新核对。改写选定字段要写回整个 `apps` 数组，读和写之间发生的通知注册或设置改动可能被覆盖，包括不在列表里的 App，这个风险是接受的。重启 usernoted 可能清掉正在显示的横幅。
 
 ### Shell 启动
 

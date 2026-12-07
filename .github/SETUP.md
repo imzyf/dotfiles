@@ -17,6 +17,7 @@ xcode-select --install
 - 登录 App Store，`Brewfile` 才能按 [mas 对账号的要求](https://github.com/mas-cli/mas#app-store-apple-account-requirements)安装 App Store 里的 App。
 - 为和其他 Mac 相同的 Apple 账号打开 iCloud 钥匙串，让 [Maskey 里的凭据](CONCEPTS.md#凭据)在初始化读取之前同步到这台 Mac。
 - 插上 YubiKey。GPG 私钥 `19084855608DB9D5` 存在卡上，没有它加密文件无法解密。
+- 在系统设置 > 隐私与安全性 > 完全磁盘访问权限里打开 Terminal.app，[通知脚本](CONCEPTS.md#配置归属)才能读写通知设置。以后运行 apply 的终端也要有这个权限；没有时 apply 会在通知这一步停下，并给出要打开的 app。
 
 用 [chezmoi 的一键安装命令](https://www.chezmoi.io/user-guide/daily-operations/#install-chezmoi-and-your-dotfiles-on-a-new-machine-with-a-single-command)完成配置：
 
