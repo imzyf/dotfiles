@@ -191,7 +191,6 @@ Upstream-Decision: pending
    - 脚本为每个 commit 整理出结构化数据：上游 message、diff、每个文件的处理方式、对应的上游 PR。
    - 脚本在 worktree 里分别渲染每个 commit 前后受影响的目标，算出每个 commit 对渲染结果的改动。这部分只写进本地报告。
    - `claude -p` 加载 skill，读结构化数据，写每个 commit 的中文说明和总览，按 R24 的三条标准逐个判断哪些改动要重点标出。
-   - 跟随或观察学习的文件里出现新工具或新概念时，起草简报，作为一个待处理的 commit 放到分支上（R38）。
    - 报告连同本机影响写到 `~/.local/state/upstream-sync/`。
 
 ## 6. 处理会话
@@ -231,7 +230,6 @@ Upstream-Decision: pending
 
 - 合进 `main` 的上游 commit，message 依次是：中文说明、上游原文、改动的文件清单和 trailer（R36）。用 `git log --grep 'Upstream-Commit'` 或者 `git log -- <path>` 就能查到。
 - 跳过的 commit 是空 commit，`git log -- <path>` 查不到。要用 `git log --grep '<路径>'`，从 message 的 `Not applied` 清单里找到它。
-- 简报放在 `.github/docs/briefs/<工具名>.md`（R46）。
 
 ## 8. 文件位置
 
@@ -244,9 +242,8 @@ Upstream-Decision: pending
 | launchd 配置 | `private_Library/LaunchAgents/` 下的 plist，由 chezmoi 部署 |
 | 本地报告和准备任务的锁文件 | `~/.local/state/upstream-sync/` |
 | 工单分支的 worktree | `~/Code/worktrees/chezmoi-upstream-sync` |
-| 简报 | `.github/docs/briefs/` |
 
-以 `.` 开头的路径不会被 chezmoi 部署（C1），所以规则、脚本、skill 和简报都不会出现在 `$HOME` 里。
+以 `.` 开头的路径不会被 chezmoi 部署（C1），所以规则、脚本和 skill 都不会出现在 `$HOME` 里。
 
 ## 9. 迁移
 
