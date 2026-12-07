@@ -238,7 +238,7 @@ Upstream-Decision: pending
 | 规则文件 | `.github/upstream-sync/rules.conf` |
 | 脚本和测试 | `.github/upstream-sync/bin/`、`.github/upstream-sync/tests/` |
 | 需求和设计文档 | `.github/upstream-sync/requirements.md`、`.github/upstream-sync/design.md` |
-| skill | `.claude/skills/upstream-sync/SKILL.md` |
+| skill | `.agents/skills/upstream-sync/SKILL.md` |
 | launchd 配置 | `private_Library/LaunchAgents/` 下的 plist，由 chezmoi 部署 |
 | 本地报告和准备任务的锁文件 | `~/.local/state/upstream-sync/` |
 | 工单分支的 worktree | `~/Code/worktrees/chezmoi-upstream-sync` |
@@ -262,6 +262,6 @@ Upstream-Decision: pending
 
 ## 10. 已定的实施安排
 
-- **D1** skill 放在 `.claude/skills/upstream-sync/`。agent 在沙箱里不能写这个目录，创建和修改 skill 时临时关闭沙箱。
+- **D1** skill 放在 `.agents/skills/upstream-sync/`，Codex 和 Pi 直接读取；`.claude/skills` 是指向 `../.agents/skills` 的 symlink，供 Claude Code 读取。agent 在沙箱里不能写这个目录，创建和修改 skill 时临时关闭沙箱。
 - **D2** 前几次手动运行准备任务，跑顺以后再启用 launchd，到时候再定每天运行的时间。
 - **D3** 第一张工单包含 `2e8b1f355` 之后的全部上游 commit，按积压的方式分几次处理。
