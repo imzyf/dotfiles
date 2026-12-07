@@ -1,6 +1,6 @@
 {{- $upstream := includeTemplate "chezmoi/upstream.run_onchange_after_setup-rex.sh" . -}}
 {{- /* 让这些设置保持 Rex 的默认值：删掉上游写入它们的那一行，连同紧挨在上面的注释；上游不再写某个 key 时报错。 */ -}}
-{{- range list "Workspace.paneDensity" "Workspace.playsProgramActivitySounds" "Workspace.showsProgramActivityDockBadge" "Workspace.terminalCellHeightPercent" "Workspace.terminalCopyAnimation" "Workspace.terminalFallbackFontNames" "Workspace.terminalFontName" "Workspace.terminalPaddingColor" "Workspace.terminalSelectionRoundedCorners" -}}
+{{- range list "Workspace.inactivePaneSurfaceOpacity" "Workspace.paneDensity" "Workspace.playsProgramActivitySounds" "Workspace.showsProgramActivityDockBadge" "Workspace.terminalCellHeightPercent" "Workspace.terminalCopyAnimation" "Workspace.terminalFallbackFontNames" "Workspace.terminalFontName" "Workspace.terminalPaddingColor" "Workspace.terminalSelectionRoundedCorners" -}}
 {{-   $write := printf `(?m)^(#.*\n)*defaults write \$domain %s .*\n` (regexQuoteMeta .) -}}
 {{-   if not (regexMatch $write $upstream) }}{{ fail (printf "chezmoi/upstream.run_onchange_after_setup-rex.sh no longer writes %s; update the override in .chezmoiscripts/run_onchange_after_setup-rex.sh.tmpl" .) }}{{ end -}}
 {{-   $upstream = regexReplaceAll $write $upstream "" -}}
@@ -12,9 +12,7 @@
 {{ index $parts 0 -}}
 defaults write $domain Workspace.appearance -string system
 defaults write $domain Workspace.darkThemeID -string merino-dark
-defaults write $domain Workspace.inactivePaneFadeMode -string both
 defaults write $domain Workspace.lightThemeID -string merino-light
 defaults write $domain Workspace.tabIconTintMode -string off
 defaults write $domain Workspace.terminalFontPointSize -float 16.5
-defaults write $domain Workspace.usesStandardInactiveWindowPaneStyles -bool true
 {{ $notice }}{{ index $parts 1 -}}

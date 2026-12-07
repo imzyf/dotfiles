@@ -32,7 +32,7 @@ chezmoi apply "$HOME/.chezmoiscripts/setup-gitconfig.sh"
 - Homebrew 和 [`Brewfile`](../Brewfile) 里的包提供后续脚本用到的工具。
 - proto 从 `~/.proto/.prototools` 解析所有工具版本，这个文件由 chezmoi 在同步文件时从 [`dot_proto/dot_prototools`](../dot_proto/dot_prototools) 写入。dev-tools 脚本在 `after` 阶段运行，这样 proto 在安装运行时、协调 npm、uv 和 mbx 工具之前能读到这份声明。`before` 阶段这个文件还不存在，proto 会拒绝安装 Node.js 版本要求未配置的工具。
 - `claude` 和 `pi` 由 `run_once_after_install-agent-clis.sh` 用厂商安装程序安装，`codex` 来自 `Brewfile` 声明的 `codex` cask。这个脚本在 `after` 阶段运行，因为 Pi 需要 `~/.proto/.prototools` 声明的 Node。
-- gpg-agent 和 keyboxd 由 launchd LaunchAgent 管理，`~/.gnupg/common.conf` 里的 `no-autostart` 阻止任何客户端隐式启动它们：从 sandbox 里的 agent shell 启动的 daemon 会一直留在那个 sandbox 里，访问不到 YubiKey。GPG 脚本在 `before` 阶段、Homebrew 安装之后写入并 bootstrap 这些 job，因为 chezmoi 同步加密文件时需要私钥。它是以 daemon 链接的 Homebrew keg 为触发条件的 `run_onchange`，所以 gnupg 或它的某个库升级后，daemon 会用磁盘上的新文件重启。dirmngr 故意不管理，keyserver 操作会明确失败，而不是自动启动它；脚本通过 HTTPS 从卡上存储的 URL 导入卡的公钥，不用卡的 `fetch` 命令。
+- gpg-agent 和 keyboxd 由 launchd LaunchAgent 管理，`~/.gnupg/common.conf` 里的 `no-autostart` 阻止任何客户端隐式启动它们：从 sandbox 里的 agent shell 启动的 daemon 会一直留在那个 sandbox 里，访问不到 YubiKey。GPG 脚本在 `before` 阶段、Homebrew 安装之后写入并 bootstrap 这些 job，因为 chezmoi 同步加密文件时需要私钥。每个 job 在登录时和之后每隔一段时间检查自己的 daemon，daemon 不在或者运行的不是 Homebrew 当前链接的 keg 时就启动它：有了 `no-autostart`，没有客户端会重启被 kill 的 daemon，Homebrew 升级后旧的 daemon 也会继续运行。脚本是以 daemon 链接的 Homebrew keg 为触发条件的 `run_onchange`，所以只升级了库、GnuPG 的 keg 不变时，daemon 在下一次 apply 时重启。dirmngr 故意不管理，keyserver 操作会明确失败，而不是自动启动它；脚本通过 HTTPS 从卡上存储的 URL 导入卡的公钥，不用卡的 `fetch` 命令。
 
 上游还会创建一个区分大小写的 `Code` APFS 卷，本仓库跳过了这个脚本，`~/Code` 是 home 所在卷上的普通目录。
 
@@ -52,7 +52,7 @@ Brewfile 安装脚本用 [`brew bundle --no-upgrade`](https://docs.brew.sh/Manpa
 
 托管的 [LaunchAgent](../private_Library/private_LaunchAgents/com.liby.unattended-upgrades.plist.tmpl) 声明后台升级的时间表，并有意在登录或重新加载时立即运行一次。它的 [helper](../private_Library/private_Application%20Support/com.liby.unattended-upgrades/executable_unattended-upgrades) 有自己的可执行路径，这样登录项能用文件名称呼这个 job。[注册脚本](../.chezmoiscripts/run_onchange_after_setup-unattended-upgrades.sh.tmpl) 嵌入了这两个文件的 hash，任一文件变化都会在文件同步后重新加载 job；改 `Brewfile` 不会重新加载它。
 
-helper 把 Homebrew 升级和 Pi、gh extension、Rust 的更新、定期清理包缓存以及升级后的维护放在一起。它和 Brewfile 安装脚本都会清除 Codex cask 可执行文件的 quarantine 属性，因为只批准 CLI 本身覆盖不到它的辅助程序和替换后的文件。helper 还会重启缺失或过期的 GnuPG daemon；只升级了库时 GnuPG 报告的版本不变，要等下一次 `chezmoi apply`。这些职责需要 Homebrew 包升级之外的一个 job，helper 自己负责命令顺序和 PATH。
+helper 把 Homebrew 升级和 Pi、gh extension、Rust 的更新、定期清理包缓存以及升级后的维护放在一起。它和 Brewfile 安装脚本都会清除 Codex cask 可执行文件的 quarantine 属性，因为只批准 CLI 本身覆盖不到它的辅助程序和替换后的文件。这些职责需要 Homebrew 包升级之外的一个 job，helper 自己负责命令顺序和 PATH。
 
 有自己更新器的 app 不归这个 job 升级：[`dot_homebrew/brew.env`](../dot_homebrew/brew.env) 设置 Homebrew 的 [`HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS`](https://docs.brew.sh/Manpage#environment)，用 cask 自己的 `auto_updates` 声明，不另外维护一份列表。不带 `auto_updates` 的 cask，例如 `codex`，仍由 job 升级。后台 job 不加 `--greedy`，以保持这条边界。终端和后台 job 读的是同一个 `~/.homebrew/brew.env`，所以在终端里运行的 `brew upgrade` 也跳过这些 cask。
 
@@ -124,7 +124,7 @@ Desktop 把已注册的偏好存在 `[desktop]` 下，迁移后删除它们在 g
 
 [openai/codex#40254](https://github.com/openai/codex/issues/40254) 记录了当前 macOS 上的复现：没有显式的 Browser 缓存读规则时，Chrome 无法通过可信 RPC 的路径校验。保留 `~/.codex/plugins/cache/openai-bundled/browser` 作为唯一额外的只读路径，让可信 worker 能加载 Desktop 运行时拥有的 Browser 服务；chezmoi 的 `private_`、`readonly_` 源文件和 `chmod` 都不能建立可信的权限根。只有在删除源文件规则、apply 渲染后的配置、完全重启 Desktop、确认实际权限表里没有这条规则，并且在新任务里第一次初始化 Chrome 就成功（之前没有 Browser 尝试或重试）之后，才删除这个例外。
 
-`features.network_proxy = true` 对 sandbox 里的命令执行 `development` profile 的域名和 Unix socket 规则。Claude Code、Codex 和 [Pi 的命令 sandbox](#pi-配置) 从 [`sandbox/allowed-domains.json`](../.chezmoitemplates/sandbox/allowed-domains.json) 和 [`sandbox/allowed-unix-sockets.json`](../.chezmoitemplates/sandbox/allowed-unix-sockets.json) 渲染共享的域名和 socket 路径。三者也都从 [`sandbox/allowed-write-paths.json`](../.chezmoitemplates/sandbox/allowed-write-paths.json) 和凭据目录中标记 `allowWrite` 的条目渲染写入路径，Claude Code 和 Pi 还从同一个目录渲染读取规则和 Mach lookup。共享写入路径包含 Claude Code 的 sandbox `TMPDIR`，Claude Code 编排者把分给 Pi worker 的结果文件放在那里；Pi 拒绝写入其中保存 session 状态的目录。Claude Code 另外只加上 `~/.claude` 和 `~/.codex`，Pi 的 sandbox 不保护其中的 agent 设置。`~/.config` 的其他部分不在任何写入路径里：那里的 Git、shell 和终端配置在 sandbox 外运行，sandbox 里写入的内容会在 sandbox 外生效。共享域名列表包含由 `npmHost` 渲染出的 `npm.invalid` 和由 `tailnetDomain` 渲染出的 `*.tailnet.invalid`；`invalid` 是保留的顶级域名，永远解析不到。`allow_local_binding` 让命令能监听本地端口、直接访问 loopback，开发服务器和浏览器 SSO 回调需要这一点。它也关掉了代理的私有地址检查：解析到私有地址的允许列表内主机名会被放行，云 metadata 端点这类不在列表里的私有或链路本地地址只因不在允许列表而被拒绝；Codex 把私有网段放进 `NO_PROXY`，所以直接连局域网地址会在 OS sandbox 里表现为连接错误，而不是策略拒绝。socket 条目允许访问 GnuPG、OrbStack 的 Docker daemon、Rex、ra broker、Maskey service 等本地服务，以及 Codex 设为命令 `TMPDIR` 的 `~/.cache/codex-tmp` 目录，工具会在那里绑定自己的 socket。Web search、MCP、Browser 和 Computer Use 有各自的网络控制。修改代理功能后重启 Desktop，命令才会使用新策略。
+`features.network_proxy = true` 对 sandbox 里的命令执行 `development` profile 的域名和 Unix socket 规则。Claude Code、Codex 和 [Pi 的命令 sandbox](#pi-配置) 从 [`sandbox/allowed-domains.json`](../.chezmoitemplates/sandbox/allowed-domains.json) 和 [`sandbox/allowed-unix-sockets.json`](../.chezmoitemplates/sandbox/allowed-unix-sockets.json) 渲染共享的域名和 socket 路径。三者也都从 [`sandbox/allowed-write-paths.json`](../.chezmoitemplates/sandbox/allowed-write-paths.json) 和凭据目录中标记 `allowWrite` 的条目渲染写入路径，Claude Code 和 Pi 还从同一个目录渲染读取规则和 Mach lookup。共享写入路径包含 Claude Code 的 sandbox `TMPDIR`，Claude Code 编排者把分给 Pi worker 的结果文件放在那里；Pi 拒绝写入其中保存 session 状态的目录。Claude Code 另外只加上 `~/.claude` 和 `~/.codex`，Pi 的 sandbox 不保护其中的 agent 设置。`~/.config` 的其他部分不在任何写入路径里：那里的 Git、shell 和终端配置在 sandbox 外运行，sandbox 里写入的内容会在 sandbox 外生效。共享域名列表包含由 `npmHost` 渲染出的 `npm.invalid` 和由 `tailnetDomain` 渲染出的 `*.tailnet.invalid`；`invalid` 是保留的顶级域名，永远解析不到。`allow_local_binding` 让命令能监听本地端口、直接访问 loopback，开发服务器和浏览器 SSO 回调需要这一点。它也关掉了代理的私有地址检查：解析到私有地址的允许列表内主机名会被放行，云 metadata 端点这类不在列表里的私有或链路本地地址只因不在允许列表而被拒绝；Codex 把私有网段放进 `NO_PROXY`，所以直接连局域网地址会在 OS sandbox 里表现为连接错误，而不是策略拒绝。socket 条目允许访问 GnuPG、OrbStack 的 Docker daemon、Rex、Maskey service 等本地服务，以及 Codex 设为命令 `TMPDIR` 的 `~/.cache/codex-tmp` 目录，工具会在那里绑定自己的 socket。Web search、MCP、Browser 和 Computer Use 有各自的网络控制。修改代理功能后重启 Desktop，命令才会使用新策略。
 
 代理在命令第一次被拒绝的请求时结束整个命令，并报告 `Network access to "<host>" was blocked: <reason>`；Claude Code 的 sandbox 只在 `<sandbox_violations>` 里列出拒绝，命令继续运行。所以 Claude Code 在命令正常工作之外报告的主机，在 Codex 下也会让这个命令失败。工具自己发出这类请求时，例如遥测、更新检查或平台探测，用工具的开关在 [`dot_zshenv`](../dot_zshenv) 里关掉，所有 zsh 都会读这个文件，包括终端和两个 agent 的命令。只有 zsh 启动时设不了开关的请求，才考虑加进共享允许列表；一个主机因为别的请求被允许后，它的开关仍然保持设置。
 
@@ -190,7 +190,7 @@ agent 操作网页用 Google Chrome Beta，由 [`chrome-agent`](../dot_local/bin
 
 ## Rex 集成
 
-[偏好脚本](../.chezmoiscripts/run_onchange_after_setup-rex.sh.tmpl)是覆盖层：去掉上游的终端字体、回退字体、pane 密度、提示音、Dock 角标、行高和几项复制与选区效果，让它们保持 Rex 的默认值，再写入本机的外观、主题、字号和 pane 样式，其余设置照用上游。其中 `Workspace.experiments.*` 是实验功能，需要开启开发者模式。app 启动时读取这些设置，所以改完要重新打开 app，Rex Server 和它运行的程序保持不动。主题文件和 session 状态不写进源文件。
+[偏好脚本](../.chezmoiscripts/run_onchange_after_setup-rex.sh.tmpl)是覆盖层：去掉上游的终端字体、回退字体、pane 密度、不活动 pane 的背景透明度、提示音、Dock 角标、行高和几项复制与选区效果，让它们保持 Rex 的默认值，再写入本机的外观、主题、字号和标签图标着色，其余设置照用上游。其中 `Workspace.experiments.*` 是实验功能，需要开启开发者模式。app 启动时读取这些设置，所以改完要重新打开 app，Rex Server 和它运行的程序保持不动。主题文件和 session 状态不写进源文件。
 
 [Lua 配置](../dot_config/rex/init.lua)跟随上游，改动由[重新加载脚本](../.chezmoiscripts/run_onchange_after_reload-rex-config.sh.tmpl)让正在运行的 Rex Server 重新读取，不用重启 server。`Cmd+W` 和 `Option+Cmd+W` 关闭 pane 或 tab 前，先做[前台进程确认](../dot_config/rex/actions/confirm_close.lua)，不向 Rex 报告活动的程序也会被问到；原生的关闭按钮和菜单仍用 Rex 按活动判断的确认，可能不问就关掉这类程序。Lua 配置还关掉了 Rex 对 claude、codex、opencode 的内置恢复规则，所以 Rex server 重启后，这些会话只由 Rexume 恢复，Rexume 没有运行时，这类 pane 恢复成一个 shell。
 
@@ -220,7 +220,7 @@ guard 的规则、解析器和测试归 agent-guard 包。本仓库拥有 [`dot_
 
 ## 共享 agent 指令
 
-Claude Code、Codex 和 Pi 共用的全局行为，在上游写成 [`.chezmoitemplates/agents/`](../.chezmoitemplates/agents/) 下按顺序排列的片段，每个运行时的根文件按同样的顺序引入。本仓库不引入这些片段：Claude 的 `CLAUDE.md`、Codex 和 Pi 的 `AGENTS.md` 三个根文件都只引入本地的 [`local.md`](../.chezmoitemplates/agents/local.md)，三个运行时共用的全局指令都写在这个文件里。GnuPG 签名或解密失败后的恢复步骤只在出错时需要，所以跟随上游放在部署到 `~/.agents/gnupg.md` 的单独文件里，`local.md` 只要求失败时先读它。
+Claude Code、Codex 和 Pi 共用的全局行为，在上游写成 [`.chezmoitemplates/agents/`](../.chezmoitemplates/agents/) 下按顺序排列的片段，每个运行时的根文件按同样的顺序引入。本仓库不引入这些片段：Claude 的 `CLAUDE.md`、Codex 和 Pi 的 `AGENTS.md` 三个根文件都只引入本地的 [`local.md`](../.chezmoitemplates/agents/local.md)，三个运行时共用的全局指令都写在这个文件里。
 
 要对照 `local.md` 的基线和候选版本时，[`run-trial.ts`](instruction-eval/run-trial.ts) 用给定的文件作为全局指令运行一次 Claude Code 或 Codex 试验：model 进程限制在试验工作区里，只能通过一个工具运行 shell 命令，这个工具没有网络，读不到 home 目录的其他部分，只能写工作区；fixture 自己的指令在给定文件之后加载，和项目指令在全局指令之后加载一样。CLI 独立于本仓库频繁升级，升级可能在 model 开始第一轮之前就让启动失败，所以每批试验前先运行它的 `selftest`，不依赖 CI：已安装的 CLI 能启动、引用了给它的指令、加载了 fixture 自己的指令、能通过那个工具运行命令，并且从工具里读不到 home 目录、写不到工作区以外，才算通过。它没有 Pi 的条目，要从不在 sandbox 里的环境启动，因为 Seatbelt profile 不能套在另一个 profile 里。用例、评分和运行记录来自真实 session，不放进仓库。
 
