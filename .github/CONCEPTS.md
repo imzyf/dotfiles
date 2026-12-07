@@ -196,7 +196,9 @@ agent 操作网页用 Google Chrome Beta，由 [`chrome-agent`](../dot_local/bin
 
 [`setup-rex`](../dot_local/bin/executable_setup-rex.tmpl) 是覆盖层：去掉上游导入主题的那段，让 Rex 使用默认主题，其余照用上游。apply 只部署，不运行。新机器上 apply 完成、Homebrew 装好 `codex` 后，从普通的 Rex pane 里在 sandbox 外运行一次：它用 `rex skill setup --session-naming=false` 安装 Rex 的 skill，再运行 `rexume install` 安装 Rexume。Rexume 的安装程序写入 `~/Library/LaunchAgents`，它的 daemon 沿用运行时那个 shell 的 PATH 来找到 `codex`。
 
-编排 skill 是 Rexume 自带的 `rexume` skill：`rexume install` 写入一个 stub，它用 `rexume skill show` 输出已安装版本的指南，所以和[其他工具自带的 skill](#skill-管理)一样不放进源文件。上游把这套环境对被启动 agent 的约束写进[共享 agent 指令](#共享-agent-指令)：`claude` launcher 选择模式的参数、直接接受被启动 agent 的 folder trust 提示、Codex 的 managed permission profile 做不到只读。本仓库没有部署共享指令的根文件，所以这些约束在本机不生效。上游在 apply 时用 `rexume skill status` 报告的 Rex 版本和指南 hash 检查 Rex 的指南，本仓库跳过了这个检查。
+编排 skill 是 Rexume 自带的 `rexume` skill：`rexume install` 写入一个 stub，它用 `rexume skill show` 输出已安装版本的指南，所以和[其他工具自带的 skill](#skill-管理)一样不放进源文件。上游把这套环境对被启动 agent 的约束写进[共享 agent 指令](#共享-agent-指令)：`claude` launcher 选择模式的参数、直接接受被启动 agent 的 folder trust 提示、Codex 的 managed permission profile 做不到只读。本仓库没有部署共享指令的根文件，所以这些约束在本机不生效。
+
+每次 apply 结束时，[检查脚本](../.chezmoiscripts/run_after_check-skill-versions.sh.tmpl)用 `rexume skill status` 报告的 Rex 版本和指南 hash 检查 Rex 的指南，再单独检查 Rex 的 hook 状态，所以 Rexume 缺失或太旧时只跳过指南检查。它只打印警告，不修改文件。正在运行的 Rex Server 比 Rexume 审过的版本旧时，先在 Rex 的 server 设置里更新或重启 server，再看其他警告：PATH 上的 `rex` 属于正在运行的 server，app 更新后它可能还是旧版本。指南的警告每次 apply 都会出现，直到装上审过新指南的 Rexume 版本。遇到 hook 的警告，先把 HOME 设成一个空的临时目录，运行 `rex skill setup --session-naming=false`，看它生成的条目。如果条目和源文件不同，要等上游更新 Claude 设置片段和 Codex 的 hooks 文件后由同步工单带进来，这两个文件都跟随上游，不能手动改；如果条目已经和源文件相同，说明是已安装的 skill stub 比源文件的参数旧，在 Rex pane 里、sandbox 外运行一次 `rex skill setup --session-naming=false` 更新 stub，hook 保持不变。
 
 Claude Code 的设置片段注册 Rex 的 `SessionStart` hook 和 Rexume 的 `SessionStart`、`UserPromptSubmit`、`Stop`、`StopFailure` hook，Codex 的整个 [hooks 文件](../dot_codex/hooks.json)跟随上游，同样包含 Rex 和 Rexume 的条目。命令要保持原样，`rex skill setup` 和 `rexume install` 才能认出它们并保持不变。新机器上要在 Codex 里通过 `/hooks` 信任这些 hook；Rexume 的条目要排在 Rex 的后面，插在已信任的条目前面会让 Codex 再问一次。
 
