@@ -190,7 +190,7 @@ agent 操作网页用 Google Chrome Beta，由 [`chrome-agent`](../dot_local/bin
 
 ## Rex 集成
 
-[偏好脚本](../.chezmoiscripts/run_onchange_after_setup-rex.sh.tmpl)是覆盖层：去掉上游的终端字体、回退字体、pane 密度、不活动 pane 的背景透明度、提示音、Dock 角标、行高和几项复制与选区效果，让它们保持 Rex 的默认值，再写入本机的外观、主题、字号和标签图标着色，其余设置照用上游。其中 `Workspace.experiments.*` 是实验功能，需要开启开发者模式。app 启动时读取这些设置，所以改完要重新打开 app，Rex Server 和它运行的程序保持不动。主题文件和 session 状态不写进源文件。
+[偏好脚本](../.chezmoiscripts/run_onchange_after_setup-rex.sh.tmpl)是覆盖层：去掉上游的终端字体、回退字体、pane 密度、不活动 pane 的背景透明度、提示音、Dock 角标、行高和几项复制与选区效果，让它们保持 Rex 的默认值，再写入本机的外观、字号和标签图标着色，其余设置照用上游。主题用 Rex 的默认值，偏好脚本和 `setup-rex` 都不设置。其中 `Workspace.experiments.*` 是实验功能，需要开启开发者模式。app 启动时读取这些设置，所以改完要重新打开 app，Rex Server 和它运行的程序保持不动。主题文件和 session 状态不写进源文件。
 
 [Lua 配置](../dot_config/rex/init.lua)跟随上游，改动由[重新加载脚本](../.chezmoiscripts/run_onchange_after_reload-rex-config.sh.tmpl)让正在运行的 Rex Server 重新读取，不用重启 server。`Cmd+W` 和 `Option+Cmd+W` 关闭 pane 或 tab 前，先做[前台进程确认](../dot_config/rex/actions/confirm_close.lua)，不向 Rex 报告活动的程序也会被问到；原生的关闭按钮和菜单仍用 Rex 按活动判断的确认，可能不问就关掉这类程序。Lua 配置还关掉了 Rex 对 claude、codex、opencode 的内置恢复规则，所以 Rex server 重启后，这些会话只由 Rexume 恢复，Rexume 没有运行时，这类 pane 恢复成一个 shell。
 

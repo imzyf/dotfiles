@@ -11,8 +11,6 @@
 {{- if ne (len $parts) 2 }}{{ fail "chezmoi/upstream.run_onchange_after_setup-rex.sh no longer contains exactly one reopen notice; update the override in .chezmoiscripts/run_onchange_after_setup-rex.sh.tmpl" }}{{ end -}}
 {{ index $parts 0 -}}
 defaults write $domain Workspace.appearance -string system
-defaults write $domain Workspace.darkThemeID -string merino-dark
-defaults write $domain Workspace.lightThemeID -string merino-light
 defaults write $domain Workspace.tabIconTintMode -string off
 defaults write $domain Workspace.terminalFontPointSize -float 16.5
 {{ $notice }}{{ index $parts 1 -}}
