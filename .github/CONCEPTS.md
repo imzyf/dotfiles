@@ -194,7 +194,7 @@ agent 操作网页用 Google Chrome Beta，由 [`chrome-agent`](../dot_local/bin
 
 [Lua 配置](../dot_config/rex/init.lua)跟随上游，改动由[重新加载脚本](../.chezmoiscripts/run_onchange_after_reload-rex-config.sh.tmpl)让正在运行的 Rex Server 重新读取，不用重启 server。`Cmd+W` 和 `Option+Cmd+W` 关闭 pane 或 tab 前，先做[前台进程确认](../dot_config/rex/actions/confirm_close.lua)，不向 Rex 报告活动的程序也会被问到；原生的关闭按钮和菜单仍用 Rex 按活动判断的确认，可能不问就关掉这类程序。Lua 配置还关掉了 Rex 对 claude、codex、opencode 的内置恢复规则，所以 Rex server 重启后，这些会话只由 Rexume 恢复，Rexume 没有运行时，这类 pane 恢复成一个 shell。
 
-上游的 `setup-rex` 本仓库只观察，不部署。新机器上要手动运行 `rex skill setup --session-naming=false` 安装 Rex 的 skill，手动运行 `rexume install` 安装 Rexume。
+[`setup-rex`](../dot_local/bin/executable_setup-rex.tmpl) 是覆盖层：去掉上游导入主题的那段，让 Rex 使用默认主题，其余照用上游。apply 只部署，不运行。新机器上 apply 完成、Homebrew 装好 `codex` 后，从普通的 Rex pane 里在 sandbox 外运行一次：它用 `rex skill setup --session-naming=false` 安装 Rex 的 skill，再运行 `rexume install` 安装 Rexume。Rexume 的安装程序写入 `~/Library/LaunchAgents`，它的 daemon 沿用运行时那个 shell 的 PATH 来找到 `codex`。
 
 编排 skill 是 Rexume 自带的 `rexume` skill：`rexume install` 写入一个 stub，它用 `rexume skill show` 输出已安装版本的指南，所以和[其他工具自带的 skill](#skill-管理)一样不放进源文件。上游把这套环境对被启动 agent 的约束写进[共享 agent 指令](#共享-agent-指令)：`claude` launcher 选择模式的参数、直接接受被启动 agent 的 folder trust 提示、Codex 的 managed permission profile 做不到只读。本仓库没有部署共享指令的根文件，所以这些约束在本机不生效。上游在 apply 时用 `rexume skill status` 报告的 Rex 版本和指南 hash 检查 Rex 的指南，本仓库跳过了这个检查。
 
@@ -202,7 +202,7 @@ Claude Code 的设置片段注册 Rex 的 `SessionStart` hook 和 Rexume 的 `Se
 
 apply 会整个替换 `enabledPlugins` 和 `extraKnownMarketplaces`，所以源文件也声明了 `rexume install` 注册的 `rexume@rexume` 插件和 `rexume` 目录 marketplace；两者都在时，安装程序跳过注册，目录里的插件文件仍归它自己。Pi 扩展和 LaunchAgent 归 Rexume 的安装程序，不写进源文件。
 
-Rex 的 Integrations 设置管理它安装的 skill，但其中的开关也会修改 hook，下一次 apply 会把 hook 恢复。**Let agents name sessions** 保持关闭：它的请求会发给 session 里启动的每个 agent，包括其他 agent 在里面启动的辅助 agent，每个 agent 都会给整个共享的 session 改名。Rexume 的 skill 改为让协调这个 session 工作的 agent 直接命名 session，不等请求。偏好脚本和 Codex 的 Rex hook 条目都写着这个选择，要打开它就要一起改。已经装好的 skill stub 仍让 agent 命名 session，直到再运行一次 `rex skill setup --session-naming=false`，或在 Integrations 里关一次这个开关。
+Rex 的 Integrations 设置管理它安装的 skill，但其中的开关也会修改 hook，下一次 apply 会把 hook 恢复。**Let agents name sessions** 保持关闭：它的请求会发给 session 里启动的每个 agent，包括其他 agent 在里面启动的辅助 agent，每个 agent 都会给整个共享的 session 改名。Rexume 的 skill 改为让协调这个 session 工作的 agent 直接命名 session，不等请求。偏好脚本、`setup-rex` 和 Codex 的 Rex hook 条目都写着这个选择，要打开它就要一起改。已经装好的 skill stub 仍让 agent 命名 session，直到再运行一次 `rex skill setup --session-naming=false`，或在 Integrations 里关一次这个开关。
 
 hook 报告的是运行它的进程继承的 `REX_*`，而 `rex whoami` 接受任何还存在的 pane，所以这些变量必须来自 agent 自己的 pane。因此 Codex 的 TUI 不用共享的 app-server daemon。从 Rex pane 启动的 app 同样会保留 pane 的 `REX_*`，并传给它启动的终端和 agent，所以 [`~/.local/bin/open`](../dot_local/bin/executable_open) 用从 Dock 启动时的环境启动 app。
 
@@ -232,7 +232,7 @@ Claude Code、Codex 和 Pi 共用的全局行为，在上游写成 [`.chezmoitem
 
 源文件只放本仓库自己写文字的 skill，本仓库的 skill 都跟随上游。上游 skill 文字的副本落后时没有任何提示，所以当本仓库需要给一个 CLI 写自己的规则时，它的 skill 在自己没覆盖的地方指向已安装版本的上游指南：`glab` 读取 `glab skills get glab` 输出的指南，`gh` 和 `oracle` 读取与已安装版本 tag 对应的上游 skill。这种 skill 不记录上游 tag，CLI 变化让它的文字过时时也没有提示。不要用 [GitLab CLI 的 skill 命令](https://docs.gitlab.com/cli/skills/install/)安装那份指南：它的 `--global` 范围会在 `~/.agents/skills` 里写一个同名 skill。只适合上游的 skill，本仓库跳过。
 
-工具自带、原样使用的 skill 不放进源文件，`~/.agents/skills/<name>` 通过工具文档说明的方式，使用跟随工具版本的那一份。[Homebrew 安装脚本](../.chezmoiscripts/run_onchange_before_install-brew-packages.sh.tmpl)运行 `mk skill install` 和 `sessidx skill install`，分别链接到 Maskey.app 里的 skill 和 Homebrew `share` 目录下的 skill，每次升级都会换成新版本自带的 skill。Rex 和 Rexume 的 skill 是手动运行 `rex skill setup` 和 `rexume install` 时写入的 stub，使用时从 `rex` 和 `rexume` 读取指南。这些命令都只在运行时安装一次，手动删掉的 skill 要等对应命令再次运行才会回来。Surge 只在文档里给出 skill 的路径，所以 [`symlink_surge`](../dot_agents/skills/symlink_surge) 把 `~/.agents/skills/surge` 链接到 Surge.app 里的 skill。
+工具自带、原样使用的 skill 不放进源文件，`~/.agents/skills/<name>` 通过工具文档说明的方式，使用跟随工具版本的那一份。[Homebrew 安装脚本](../.chezmoiscripts/run_onchange_before_install-brew-packages.sh.tmpl)运行 `mk skill install` 和 `sessidx skill install`，分别链接到 Maskey.app 里的 skill 和 Homebrew `share` 目录下的 skill，每次升级都会换成新版本自带的 skill。Rex 和 Rexume 的 skill 是 [`setup-rex`](../dot_local/bin/executable_setup-rex.tmpl) 运行 `rex skill setup` 和 `rexume install` 时写入的 stub，使用时从 `rex` 和 `rexume` 读取指南。这些命令都只在运行时安装一次，手动删掉的 skill 要等对应命令再次运行才会回来。Surge 只在文档里给出 skill 的路径，所以 [`symlink_surge`](../dot_agents/skills/symlink_surge) 把 `~/.agents/skills/surge` 链接到 Surge.app 里的 skill。
 
 Claude Code 的 `auto` 模式下，skill 的 `allowed-tools` 让这个 skill 那一轮里它负责的具体命令前缀和工具跳过分类器审查。跨轮次或长期的授权在 `~/.claude/settings.json` 里，开放式命令和解释器命令仍走 sandbox 和分类器。Claude 拒绝了一条匹配的 skill 授权时，保持 skill 的约定，加一条有复现支持、范围最小的运行时例外。
 

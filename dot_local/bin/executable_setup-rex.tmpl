@@ -1,0 +1,5 @@
+{{- $upstream := includeTemplate "rex/upstream.executable_setup-rex" . -}}
+{{- /* 本机用 Rex 默认的主题：删掉上游找出本地 Rex app 并导入主题的那段，找出 app 只是为了导入主题；上游这段结构变化时报错。 */ -}}
+{{- $theme := `(?s)\nclient=\$\(rex client ls .*?client\.theme\.import "path=\$theme"\n` -}}
+{{- if not (regexMatch $theme $upstream) }}{{ fail "rex/upstream.executable_setup-rex no longer finds the Rex app and imports a theme in one block; update the override in dot_local/bin/executable_setup-rex.tmpl" }}{{ end -}}
+{{ regexReplaceAll $theme $upstream "" -}}
