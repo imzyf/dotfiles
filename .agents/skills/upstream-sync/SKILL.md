@@ -59,6 +59,8 @@ When a cherry-pick conflicts, stop and show the conflict; do not resolve a follo
 
 When a processed commit, a rule change, or a local adjustment makes a passage of the local `.github/CONCEPTS.md` stale, or upstream's CONCEPTS diff states a fact that holds here, update it before wrap-up in one docs commit without `Upstream-*` trailers.
 
+When processed commits add, change, or delete a fragment `.chezmoitemplates/agents/X.md` other than `local.md`, add, update, or delete its Chinese version `X_CN.md` before wrap-up in one docs commit without `Upstream-*` trailers, retranslating only the paragraphs that changed.
+
 ## Wrap up
 
 Let `X` be the processed tip (the detached HEAD) and keep the list of pending commits not processed in this session, in their original order.

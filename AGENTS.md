@@ -13,6 +13,8 @@
 
 改完规则运行 `.github/upstream-sync/bin/upstream-sync check`。上游改动只经由 `upstream-sync` 工单引入，不要从 `upstream` 分支或上游仓库手动复制文件。
 
+`.chezmoitemplates/agents/` 里除 `local.md` 以外的每个片段 `X.md` 都有一份中文版 `X_CN.md`，由本仓库维护，给用户对照阅读，不被任何运行时加载。中文版和原版逐段对应，段落顺序相同，标题保留英文。工单改动 `X.md` 时，在同一个工单里只改对应段落的译文；上游新增片段时补上中文版，删除片段时一并删掉中文版。
+
 [`.github/CONCEPTS.md`](.github/CONCEPTS.md) 说明本仓库跨文件的设计决定和与上游的差异。上游的 `AGENTS.md` 和 `.github/CONCEPTS.md` 用 `git show upstream:<路径>` 查看；应用其中的做法前，先用本仓库的规则、本地覆盖和实际消费者核对其适用性。
 
 ## 工作流程
