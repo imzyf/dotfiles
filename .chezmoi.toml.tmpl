@@ -1,28 +1,10 @@
-encryption = "gpg"
-
-[data.private]
-  rcGatewayBaseUrl = {{ promptStringOnce . "private.rcGatewayBaseUrl" "OpenAI-compatible API base URL (ending in /v1)" | quote }}
-  gitlabHost = {{ promptStringOnce . "private.gitlabHost" "Private GitLab host" | trimPrefix "https://" | trimSuffix "/" | quote }}
-  npmHost = {{ promptStringOnce . "private.npmHost" "Private npm registry host" | trimPrefix "https://" | trimSuffix "/" | quote }}
-  # No Tailscale here. The sandbox allowlist renders `*.tailnet.invalid` under
-  # the reserved `.invalid` TLD, which never resolves; Pi's sandbox runtime
-  # requires at least two labels after `*.`. Replace with upstream's prompt
-  # when a tailnet exists.
-  tailnetDomain = "tailnet.invalid"
-
-[edit]
-  args = ["--wait"]
-  command = "code"
-
-[gpg]
-  # The bootstrap shell has no Homebrew PATH when chezmoi first decrypts.
-  command = "/opt/homebrew/bin/gpg"
-  args = ["--quiet"]
-  recipients = ["19084855608DB9D5"]
-
-[merge]
-  command = "bash"
-  args = [
-    "-c",
-    {{ printf "%q" `cp {{ .Target | quote }} {{ printf "%s.base" .Target | quote }} && code --new-window --wait --merge {{ .Destination | quote }} {{ .Target | quote }} {{ printf "%s.base" .Target | quote }} {{ .Source | quote }}` }},
-  ]
+{{- /* 副本不放在 .chezmoitemplates。apply、status 这些命令每次都会检查那里所有模板的语法，但副本里提示输入用的 promptStringOnce 只有 chezmoi init 时才能用，其他命令检查到它会报 function not defined。 */ -}}
+{{- $upstream := includeTemplate ".upstream.chezmoi.toml.tmpl" . -}}
+{{- /* 本机没有 Tailscale，tailnetDomain 用常量 tailnet.invalid，init 时不提示。sandbox 允许列表渲染 `*.tailnet.invalid`：invalid 是保留的顶级域名，永远解析不到；Pi 的 sandbox 要求 `*.` 后面至少有两段域名。 */ -}}
+{{- $tailnet := `(?m)^  tailnetDomain = .*$` -}}
+{{- if ne (len (regexFindAll $tailnet $upstream -1)) 1 }}{{ fail ".upstream.chezmoi.toml.tmpl no longer has exactly one tailnetDomain line; update the override in .chezmoi.toml.tmpl" }}{{ end -}}
+{{- $upstream = regexReplaceAll $tailnet $upstream `  tailnetDomain = "tailnet.invalid"` -}}
+{{- /* 加密收件人换成本机 YubiKey 上的 key；上游的是上游作者的 key。 */ -}}
+{{- $recipients := `(?m)^  recipients = .*$` -}}
+{{- if ne (len (regexFindAll $recipients $upstream -1)) 1 }}{{ fail ".upstream.chezmoi.toml.tmpl no longer has exactly one recipients line; update the override in .chezmoi.toml.tmpl" }}{{ end -}}
+{{ regexReplaceAll $recipients $upstream `  recipients = ["19084855608DB9D5"]` -}}
