@@ -108,6 +108,12 @@ class ClassifyTest(unittest.TestCase):
         self.assertIsNone(c.local)
         self.assertEqual(c.rule.pattern, ".chezmoiscripts/lib/**")
 
+    def test_watch_and_skip_keep_their_kind_on_local_path(self):
+        parsed, _ = rules.parse("base a\nfollow d/**\nskip d/mine\nwatch d/seen\nlocal d/**\n")
+        self.assertEqual(rules.classify(parsed, "d/mine").kind, "skip")
+        self.assertEqual(rules.classify(parsed, "d/seen").kind, "watch")
+        self.assertEqual(rules.classify(parsed, "d/x").kind, "local")
+
     def test_local_matches_mapped_path(self):
         self.assertEqual(rules.classify(self.rules, "templates/claude/mine.json").kind, "follow")
         parsed, _ = rules.parse("base a\nfollow templates/claude > local/claude\nlocal local/claude/mine.json\n")
@@ -160,6 +166,15 @@ class ValidateTest(unittest.TestCase):
         )
         self.assertEqual([r.pattern for r in report.unmatched], ["gone"])
         self.assertEqual(report.unregistered, ["extra"])
+
+    def test_skipped_upstream_file_on_overlay_is_no_conflict(self):
+        text = "base a\nfollow cn > copy = en\nskip en\n"
+        report = self.validate(text, ["cn", "en"], local={"copy"}, local_files=["copy", "en"])
+        self.assertEqual(report.conflicts, [])
+        self.assertEqual(report.shadowed, [])
+        self.assertEqual(report.unregistered, [])
+        unruled = self.validate("base a\nfollow cn > copy = en\n", ["cn", "en"], local={"copy"})
+        self.assertEqual([p for p, _ in unruled.conflicts], ["en"])
 
     def test_local_file_on_upstream_path_needs_a_rule_that_keeps_it(self):
         text = "base a\nown mine\nwatch seen\nskip dropped\nfollow up > copy\n"

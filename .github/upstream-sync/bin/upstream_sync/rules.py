@@ -128,9 +128,10 @@ def classify(rules: Rules, path: str) -> Classification:
     local = None
     if rule is not None and rule.kind == "follow":
         local = rule.dest + path[len(rule.pattern):] if rule.dest else path
-    # 登记的本地路径归本仓库，不管处理方式规则的顺序，上游都不能写进来。
+    # 登记的本地路径归本仓库，不管处理方式规则的顺序，上游都不能写进来。watch 和 skip 本来就不写本地文件，
+    # 按它们分类，表示用户已经决定不用上游这个文件，不算冲突。
     owner = next((r for r in rules.registered() if matches(r.pattern, local or path)), None)
-    if owner is not None:
+    if owner is not None and (rule is None or rule.kind in ("follow", "own")):
         return Classification(owner.kind, None, owner)
     if rule is None:
         return Classification(None, None, None)
