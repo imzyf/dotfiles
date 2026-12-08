@@ -1,0 +1,37 @@
+[chezmoi](https://www.chezmoi.io/) manages `$HOME` from `~/.local/share/chezmoi`. Follow its [reference](https://www.chezmoi.io/reference/) for source prefixes and templates.
+
+Target Apple Silicon macOS only. Use `/opt/homebrew` directly.
+
+This repository is public. Unless the user says otherwise, its tracked paths, file contents, and commit messages must not name the user's employer or tie a host, internal product, project, or person to it, and a mention already in its history is not permission. Employer-specific values come from chezmoi data prompted for in `.chezmoi.toml.tmpl`, from Maskey entries that scripts read when they run, or from encrypted files; keep the prompts, defaults, and examples for them generic.
+
+## Workflow
+
+- Edit `.chezmoi.toml.tmpl` and run `chezmoi init` to regenerate `~/.config/chezmoi/chezmoi.toml`.
+- Put Claude-only project rules in `.claude/rules/`.
+- Before committing, run `chezmoi status --exclude=encrypted <dest-path>` and `chezmoi diff --recursive --exclude=encrypted <dest-path>` for each changed non-secret managed target. Never run bare status or diff because either can expose plaintext. Reserve repository-wide status for requested drift audits and report inaccessible targets without widening permissions.
+- In the diff, `-` is destination-only and `+` is rendered-target-only. Show the scoped diff when both sides changed. Re-add only in-scope drift and report unrelated drift without changing it.
+- Use `chezmoi merge` only on an explicitly selected, non-encrypted, non-`modify_` target. Review template directives manually.
+- When retiring or replacing a managed path, verify its exact non-secret destination and remove the obsolete source and live target together. Keep compatibility readers and migration markers out of source. Audit later residue explicitly. In the commit, name the non-secret paths or fields, the reason for removal, and any local content to preserve.
+- Preserve order wherever it affects behavior, including workflow steps and hooks. For unordered settings, follow upstream order where available, otherwise alphabetize small or unrelated sets and group related keys by function. Keep existing order when only another file’s style differs.
+- In Markdown templates, keep each prose paragraph on one physical line except at explicit hard breaks.
+
+## Encrypted Files
+
+Keep repository ciphertext, including `encrypted_*.asc`, opaque under [Protected Inputs](.chezmoitemplates/agents/protected-inputs.md). Never edit ciphertext directly. Leave `chezmoi edit`, `re-add`, and `merge` on encrypted targets and adding or re-encrypting real secrets to the user. Use `chezmoi add --encrypt <file>` for a non-secret file.
+
+## Maintenance map
+
+In both languages, the [README](.github/README.md) tells newcomers in short sentences what is worth borrowing and links to the details. [SETUP](.github/SETUP.md) covers adapting, installing, operating, and updating the setup. [CONCEPTS](.github/CONCEPTS.md) explains design choices and lifecycle across files.
+
+Give each action one owner. Repeat guidance only when it serves a different decision, boundary, or audience, and link to the owner for supporting detail. When an incident prompts a policy change, define the distinguishing test first and keep incident-specific names out of the rule.
+
+## Before inspecting, changing, or running a matching surface
+
+Read the narrowest relevant section first. For packages, setup scripts, and unattended upgrades, read [Bootstrap](.github/CONCEPTS.md#bootstrap) and [Package and tool ownership](.github/CONCEPTS.md#package-and-tool-ownership). For zsh startup, read [Shell startup](.github/CONCEPTS.md#shell-startup). For runtime settings, read the relevant [Codex](.github/CONCEPTS.md#codex-configuration), [Claude Code](.claude/rules/claude-code-settings.md), [Pi](.github/CONCEPTS.md#pi-configuration), or [Oracle](.github/CONCEPTS.md#oracle-configuration) guidance. Codex also owns its bundled Browser cache.
+
+- For shared instruction fragments and root templates, read [Shared agent instructions](.github/CONCEPTS.md#shared-agent-instructions) and each affected runtime’s guidance. For shared sandbox templates, read both the Claude Code and Codex guidance.
+- For workflows and tests, read [Repository validation](.github/CONCEPTS.md#repository-validation) and the section for the behavior under test. For managed skills, use write-skill and the [Managed skill registry](.github/CONCEPTS.md#managed-skill-registry). After a skill edit, run the [repository validation commands](.github/workflows/validate-repository.yml). The Snowflake wrapper `dot_local/bin/executable_snow` and its skill reference also need [Snowflake CLI execution](.github/CONCEPTS.md#snowflake-cli-execution).
+- For Rex setup, preferences, and session hooks, including `dot_local/bin/executable_open`, `.chezmoiscripts/run_after_check-skill-versions.sh.tmpl`, and Rex entries in `dot_codex/hooks.json` and Claude settings, read [Rex integration](.github/CONCEPTS.md#rex-integration). Before changing setup-rex or any script that writes preferences, also read [Configuration ownership](.github/CONCEPTS.md#configuration-ownership).
+- Follow the entry inside a shared file. Guard hooks, `dot_ignore`, `.chezmoitemplates/sandbox/credential-directories.json`, and guard entries in `Brewfile` or runtime settings need [Agent guard](.github/CONCEPTS.md#agent-guard). The Chrome launcher, browser entries in `.chezmoitemplates/mcp/servers.json` and `private_dot_pi/private_agent/modify_private_mcp.json`, Oracle’s remoteChrome setting, and the Chrome Beta package need [Agent browser](.github/CONCEPTS.md#agent-browser).
+- For Git identity, signing, and `private_dot_ssh/private_config`, read [Git identity and signing](.github/CONCEPTS.md#git-identity-and-signing). For glab, read [GitLab CLI configuration](.github/CONCEPTS.md#gitlab-cli-configuration) before inspection. Its deployed config.yml holds credentials. Inspect the modifier and template only. Never read, diff, or re-add the destination.
+- For `.chezmoi.toml.tmpl` or any source that invokes mk, read [Identity and encrypted data](.github/CONCEPTS.md#identity-and-encrypted-data) and the [Credential-backed features](.github/CONCEPTS.md#credential-backed-features) consumer contract.
