@@ -3,10 +3,7 @@ encryption = "gpg"
 [data.private]
   rcGatewayBaseUrl = {{ promptStringOnce . "private.rcGatewayBaseUrl" "OpenAI-compatible API base URL (ending in /v1)" | quote }}
   gitlabHost = {{ promptStringOnce . "private.gitlabHost" "Private GitLab host" | trimPrefix "https://" | trimSuffix "/" | quote }}
-  # No private npm registry here. The sandbox allowlist renders this host as is;
-  # `.invalid` is a reserved TLD that never resolves. Replace with upstream's
-  # prompt when a registry is needed.
-  npmHost = "npm.invalid"
+  npmHost = {{ promptStringOnce . "private.npmHost" "Private npm registry host" | trimPrefix "https://" | trimSuffix "/" | quote }}
   # No Tailscale here. The sandbox allowlist renders `*.tailnet.invalid` under
   # the reserved `.invalid` TLD, which never resolves; Pi's sandbox runtime
   # requires at least two labels after `*.`. Replace with upstream's prompt
