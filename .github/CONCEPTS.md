@@ -163,9 +163,9 @@ Rex 的 Integrations 设置管理它安装的 skill，但其中的开关也会�
 
 hook 报告的是运行它的进程继承的 `REX_*`，而 `rex whoami` 接受任何还存在的 pane，所以这些变量必须来自 agent 自己的 pane。因此 [Codex 配置](#codex-配置)让 Codex 的 TUI 不用共享的 app-server daemon。从 pane 启动的 app 也会保留 pane 的 `REX_*`，并传给它启动的终端和 agent，所以 [`~/.local/bin/open`](../dot_local/bin/executable_open) 从 pane 启动 app 时，用从 Dock 启动时的环境。
 
-### 指南和 hook 检查
+### hook 检查
 
-[apply 时的版本检查](../.chezmoiscripts/run_after_check-skill-versions.sh.tmpl)把 Rex 的指南和 `rexume skill status` 报告的上次审阅所依据的 Rex 版本和指南 hash 对比，再单独检查 Rex 的 hook 状态，所以 Rexume 缺失或太旧时只跳过指南检查。server 比较旧时，先更新或重启它，再处理两种报告：PATH 上的 `rex` 属于正在运行的 server，app 更新后它可能还是旧版本。指南的警告每次 apply 都会出现，直到装上带有这次审阅的 Rexume 版本。
+每次 apply 都会把源文件里 Rex 的 hook 条目写回去，而这些条目的命令会丢掉 Rex 的报错，所以新版 Rex 不再接受某个条目时，agent 会在没有任何报错的情况下失去 Rex 的上下文。因此 [hook 检查](../.chezmoiscripts/run_after_check-rex-hooks.sh)对每个检测到的 agent，在 `rex skill status` 报告的 hook 状态既不是 current 也不是 unsupported 时发出警告。处理警告前，先确认正在运行的 server 不比 app 旧：PATH 上的 `rex` 属于这个 server，app 更新不会替换它，旧的 server 会把为新版 Rex 写的条目报告为过时。先保存进行中的工作，再通过 Rex 的 server 设置更新它，因为重启会关闭所有 session。
 
 遇到 hook 的警告，先把 HOME 设成一个空的临时目录，运行 `rex skill setup --session-naming=false`，看它生成的条目。如果条目和源文件不同，Claude 设置片段里的 hook 和 Codex 的 hooks 文件都跟随上游，不能手改，要等上游更新后由同步工单带进来。如果条目已经和源文件相同，说明 Rex 是在拿 hook 和一个比源文件参数旧的已安装 skill stub 比较；在 Rex pane 里、sandbox 外运行一次同样的命令，它会更新 stub，hook 保持不变。
 
