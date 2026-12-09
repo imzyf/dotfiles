@@ -22,12 +22,8 @@ brew "php"
 brew "composer"
 # Open source programming language to build simple/reliable/efficient software
 brew "go"
-# Feature-rich interactive Jira CLI
-brew "jira-cli"
 # Process YAML, JSON, XML, CSV and properties documents from the CLI
 brew "yq"
-# Tool to flash OS images to SD cards & USB drives
-cask "balenaetcher"
 # Desktop password and login vault
 cask "bitwarden"
 # Continuation of Clash Verge - A Clash Meta GUI based on Tauri
@@ -38,12 +34,6 @@ cask "dbeaver-community"
 cask "fork"
 # Free and open-source media player
 cask "iina"
-# Tool to optimise images to a smaller size
-cask "imageoptim"
-# Open-source keystroke visualiser
-cask "keycastr"
-# App to write, plan, collaborate, and get organised
-cask "notion"
 # Knowledge base that works on top of a local folder of plain text Markdown files
 cask "obsidian"
 # Open source, cross-platform, and extensible code editor
@@ -58,4 +48,3 @@ cask "the-unarchiver"
 cask "wetype"
 # Youdao Dictionary
 cask "youdaodict"
-mas "Xcode", id: 497799835
