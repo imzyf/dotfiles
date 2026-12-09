@@ -16,8 +16,6 @@ instance_eval(File.read(upstream_brewfile), upstream_brewfile)
   end
 end
 
-tap "shaharia-lab/tap"
-
 # General-purpose scripting language
 brew "php"
 # Dependency Manager for PHP
@@ -26,8 +24,6 @@ brew "composer"
 brew "go"
 # Feature-rich interactive Jira CLI
 brew "jira-cli"
-# Slack CLI - Interact with Slack from command line
-brew "shaharia-lab/tap/slackcli", trusted: true
 # Process YAML, JSON, XML, CSV and properties documents from the CLI
 brew "yq"
 # Tool to flash OS images to SD cards & USB drives
