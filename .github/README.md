@@ -6,7 +6,7 @@
 
 这套配置以 [liby/dotfiles](https://github.com/liby/dotfiles) 为基础，大部分文件直接跟随上游。Claude Code、Codex 和 Pi 共用的 skills，agent-guard 和命令 sandbox，Maskey 管理的凭据，Rex 里的 agent orchestration，以及一条命令配置新 Mac，这些功能都来自上游，介绍见[上游 README](https://github.com/liby/dotfiles/blob/main/.github/README_CN.md)。本仓库跟随的版本存放在 [`upstream.README_CN.md`](../.chezmoitemplates/github/upstream.README_CN.md)。
 
-本仓库没有 fork 上游，而是把它的 `main` 镜像成 `upstream` 分支，再用 [`upstream-sync`](upstream-sync/) 把新 commit 逐个处理后合进 `main`。每个上游文件怎么处理写在 [`rules.conf`](upstream-sync/rules.conf)：大部分整份跟随，少数存成 `upstream.*` 副本，由本地文件叠加修改，其余由本仓库自己维护或者不需要。和上游不同的地方及原因见 [CONCEPTS.md](CONCEPTS.md)。
+本仓库没有 fork 上游，而是把它的 `main` 镜像成 `upstream` 分支，再用 [`upstream-sync`](upstream-sync/) 把新 commit 逐个处理后合进 `main`。每个上游文件怎么处理写在 [`rules.conf`](upstream-sync/rules.conf)：大部分整份跟随，少数存成 `upstream.*` 副本，由本地文件叠加修改或者只用来对照、本地另写，其余不需要或者只用来学习。和上游不同的地方及原因见 [CONCEPTS.md](CONCEPTS.md)。
 
 重要的文件：
 

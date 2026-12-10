@@ -2,9 +2,9 @@
 
 ## 与上游的关系
 
-本仓库以 [liby/dotfiles](https://github.com/liby/dotfiles) 为基础。[`upstream-sync/rules.conf`](upstream-sync/rules.conf) 按上游路径给每个文件定一种处理方式：`follow` 的文件整份接受上游改动，`own` 的文件由本仓库维护，`watch` 的文件不进入本仓库、上游改动只用来学习，`skip` 的文件本仓库不需要。上游没有这个路径的本地文件用 `local` 按本地路径登记；引入 `upstream.*` 副本再修改的本地覆盖层由 `follow` 的 `>` 映射隐含登记：覆盖层一般是模板，用上游文件的路径，上游文件不是模板时再加 `.tmpl` 后缀；不能用模板的覆盖层由规则末尾的 `= 覆盖层` 写明。上游以后用到这些路径时，改动不会写进来。上游改动由 [`upstream-sync`](upstream-sync/) 整理成工单，逐个 commit 决定后才合并进 `main`，所以跟随的文件停在最后一次处理到的上游 commit。本仓库不运行 Renovate，`.github/dev-tools` 里的版本和 `.chezmoiexternal.toml` 里固定的 commit 也随工单从上游进来。
+本仓库以 [liby/dotfiles](https://github.com/liby/dotfiles) 为基础。[`upstream-sync/rules.conf`](upstream-sync/rules.conf) 按上游路径给每个文件定一种处理方式。跟随的文件整份接受上游改动，按本地怎么用分三种：`follow` 原样使用，`inherit` 由本地覆盖层引入 `upstream.*` 副本再修改，`reference` 只用来对照、由本仓库另写本地文件。`watch` 的文件不进入本仓库、上游改动只用来学习，`skip` 的文件本仓库不需要。上游没有这个路径的本地文件用 `local` 按本地路径登记；代替上游文件的本地文件由带 `>` 的规则隐含登记：`inherit` 的覆盖层一般是模板，用上游文件的路径，上游文件不是模板时再加 `.tmpl` 后缀；不能用模板的覆盖层和 `reference` 的本地文件由规则末尾的 `=` 写明。上游以后用到这些路径时，改动不会写进来。上游改动由 [`upstream-sync`](upstream-sync/) 整理成工单，逐个 commit 决定后才合并进 `main`，所以跟随的文件停在最后一次处理到的上游 commit。本仓库不运行 Renovate，`.github/dev-tools` 里的版本和 `.chezmoiexternal.toml` 里固定的 commit 也随工单从上游进来。
 
-跟随的文件需要本地改动时用覆盖层：上游文件复制成 `.chezmoitemplates/` 下的 `upstream.*` 副本，本地模板用 `includeTemplate` 引入副本，只叠加差异。叠加的改动依赖副本里的某段内容，例如一行 `zoxide init` 或结尾的一组 include；上游改掉这段内容时，本地模板用 `fail` 让渲染报错，不让改动静默失效。哪些上游文件有 `upstream.*` 副本，以 [rules.conf](upstream-sync/rules.conf) 里带 `>` 的规则为准；本地文件不一定引入副本。
+跟随的文件需要本地改动时，规则改为 `inherit`，用覆盖层：上游文件复制成 `.chezmoitemplates/` 下的 `upstream.*` 副本，本地模板用 `includeTemplate` 引入副本，只叠加差异。叠加的改动依赖副本里的某段内容，例如一行 `zoxide init` 或结尾的一组 include；上游改掉这段内容时，本地模板用 `fail` 让渲染报错，不让改动静默失效。哪些上游文件有 `upstream.*` 副本，以 [rules.conf](upstream-sync/rules.conf) 里带 `>` 的规则为准；`reference` 的本地文件不引入副本，`upstream-sync check` 要求 `inherit` 的覆盖层写出副本的文件名。
 
 ## 初始化
 
