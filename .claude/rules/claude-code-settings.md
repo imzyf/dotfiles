@@ -96,6 +96,7 @@ auto-dream 按用户的决定在不开遥测的情况下打开。`claude` launch
 ### 读取、网络和 socket
 
 - `denyRead` 覆盖 `~/.ssh`，`allowRead` 重新打开 guard 允许的文件，用模式（`*.pub`、`config.*`）而不是密钥文件名。`Read(~/.ssh/...)` deny 也会并入 sandbox，挡住那里的公钥。用隔离的 `--settings` 文件测试模式支持，因为合并的用户设置会掩盖删除的效果。
+- Claude Code 内置的凭据位置列表让 sandbox 里的命令看不到整个 `~/.gnupg`，那里的 `gpg` 读不到 `common.conf` 和公钥：签名验证报 `E`，签名也会失败。设置片段在 `allowRead` 后面追加 `~/.gnupg`；共享 `denyRead` 里更具体的 `private-keys-v1.d` 条目仍然优先，所以只有私钥继续不可见。这个条目不放进共享文件，因为这份列表是 Claude Code 自己的；`sandbox.credentials.preset` 保持默认值，因为 `none` 会重新打开列表里所有其他凭据位置，包括以后新加的。
 - 只有观察到 sandbox 里的流量后才加允许的域名；被排除的命令从不查这个列表。`*.host` 匹配子域名但不匹配 `host` 本身，两者都需要时都列上。在从 chezmoi 数据渲染出的私有主机之后，按可注册域名排序，单独的主机排在它的通配符前面。不要设置 `network.strictAllowlist`：在 `auto` 模式下，列表以外的主机只能通过分类器审查的单条命令 allowed domains 访问，strict 模式会连这些也拒绝。某个主机被 session 反复提到时，再把它加进列表。
 - `allowUnixSockets` 的条目和各自的代价：
   - gpg-agent、gpg-agent SSH 和 keyboxd 的 socket 让 `gpg`、`ssh` 和 Git 在 sandbox 里运行时能用，例如 `git -C`、混合命令里的 Git，或 `gh`、`glab`、hook 里的 Git。没有 keyboxd 条目，daemon 在运行时 `gpg` 也会报 `no keyboxd running in this session`。
