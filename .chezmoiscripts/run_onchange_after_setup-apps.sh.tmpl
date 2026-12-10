@@ -1,0 +1,80 @@
+{{- $upstream := includeTemplate "chezmoi/upstream.run_onchange_after_setup-apps.sh" . -}}
+{{- $override := "update the override in .chezmoiscripts/run_onchange_after_setup-apps.sh.tmpl" -}}
+{{- /*
+这个脚本继承上游的 app 设置脚本，删掉本机没装的 app，再加上本机 Itsycal 的设置。
+
+继承了什么：
+除了下面「没有继承什么」列出的，上游的设置都继承，上游以后新增的设置也会跟着生效。
+- 把 Itsycal、Raycast、Surge 加进登录项
+- Itsycal 高亮周六和周日
+- Itsycal 菜单栏日期用空心样式
+上游写设置前退出 app、写完再打开的部分也保留。
+
+没有继承什么，本机 Brewfile 排除了 Bob、Input Source Pro、Xnip 这三个 app。冒号后面是上游的设置：
+- Bob：加进登录项；Option+Shift+I 打开输入翻译窗口
+- Input Source Pro：加进登录项
+- Xnip：加进登录项；截图存为 PNG；截图完成不播放声音；不显示菜单栏图标；Option+A 开始截图；没选保存位置时提示去 Xnip 里选
+- 上游写设置前先打开 Bob、Itsycal、Xnip，等 Bob 和 Xnip 建好设置存储
+- Itsycal：一周从周一开始（WeekStartDOW）
+- Itsycal：日程显示 3 天
+
+本地改了什么：
+- Itsycal 日程显示 7 天
+- Itsycal 菜单栏图标旁显示带秒的 24 小时制时间
+- Itsycal 菜单栏图标里显示月份
+- Itsycal 尺寸用中号
+- Itsycal 用深色主题
+*/ -}}
+{{- /* 从登录项列表里删掉本机没装的 app。 */ -}}
+{{- $loginItems := `(?m)^for id in ([^$\n]+); do\n  osascript -e "tell application \\"System Events\\" to make login item ` -}}
+{{- if ne (len (regexFindAll $loginItems $upstream -1)) 1 }}{{ fail (printf "chezmoi/upstream.run_onchange_after_setup-apps.sh no longer has exactly one login item loop; %s" $override) }}{{ end -}}
+{{- $loginItemLoop := regexFind $loginItems $upstream -}}
+{{- $ids := splitList " " (regexReplaceAll $loginItems $loginItemLoop "${1}") -}}
+{{- range list "com.hezongyidev.Bob" "com.runjuu.Input-Source-Pro" "com.zzd.Xnip" -}}
+{{-   if not (has . $ids) }}{{ fail (printf "chezmoi/upstream.run_onchange_after_setup-apps.sh no longer adds %s as a login item; %s" . $override) }}{{ end -}}
+{{-   $ids = without $ids . -}}
+{{- end -}}
+{{- $upstream = replace $loginItemLoop (regexReplaceAll $loginItems $loginItemLoop (printf "for id in %s; do\n  osascript -e \"tell application \\\"System Events\\\" to make login item " (join " " $ids))) $upstream -}}
+{{- /* 上游先打开 Bob、Itsycal 和 Xnip，等 Bob 和 Xnip 建好设置存储；Itsycal 不需要等，这一段只留下定义 itsycal 的那一行。 */ -}}
+{{- $startup := `(?m)^# Bob and Xnip are sandboxed\..*\n(.+\n)*` -}}
+{{- if ne (len (regexFindAll $startup $upstream -1)) 1 }}{{ fail (printf "chezmoi/upstream.run_onchange_after_setup-apps.sh no longer has exactly one paragraph that starts Bob and Xnip; %s" $override) }}{{ end -}}
+{{- $startupParagraph := regexFind $startup $upstream -}}
+{{- $itsycal := regexFind `(?m)^itsycal=.*\n` $startupParagraph -}}
+{{- if not $itsycal }}{{ fail (printf "chezmoi/upstream.run_onchange_after_setup-apps.sh no longer defines itsycal where it starts Bob and Xnip; %s" $override) }}{{ end -}}
+{{- $upstream = replace $startupParagraph $itsycal $upstream -}}
+{{- /* 退出和重新打开 app 的循环只处理 Itsycal。 */ -}}
+{{- $appLoop := "for id in $bob $itsycal $xnip; do\n" -}}
+{{- if ne (len (splitList $appLoop $upstream)) 3 }}{{ fail (printf "chezmoi/upstream.run_onchange_after_setup-apps.sh no longer loops over Bob, Itsycal, and Xnip exactly twice after they start; %s" $override) }}{{ end -}}
+{{- $upstream = replace $appLoop "for id in $itsycal; do\n" $upstream -}}
+{{- /* 删掉单条设置：连同紧挨在上面的注释、缩进的续行，以及结尾的 `fi`。每条都必须在上游里恰好出现一次，否则报错。 */ -}}
+{{- range list
+  "defaults write $itsycal ShowEventDays"
+  "defaults write $itsycal WeekStartDOW"
+  "defaults write $bob shortcut_key_inputTranslate"
+  "defaults write \"$xnip_prefs\" kXnipCaptureSaveImageType"
+  "defaults write \"$xnip_prefs\" kXnipPlaySoundWhenFinished"
+  "defaults write \"$xnip_prefs\" kXnipShowStatusIcon"
+  "defaults write \"$xnip_prefs\" kXnipStartCaptureMASShortcut"
+  "if ! defaults read \"$xnip_prefs\" kXnipScreenshotSavePathBookmark"
+-}}
+{{-   $setting := printf `(?m)^(#.*\n)*%s( .*)?\n([ \t].*\n)*(fi\n)?` (regexQuoteMeta .) -}}
+{{-   if ne (len (regexFindAll $setting $upstream -1)) 1 }}{{ fail (printf "chezmoi/upstream.run_onchange_after_setup-apps.sh no longer has exactly one `%s`; %s" . $override) }}{{ end -}}
+{{-   $upstream = regexReplaceAll $setting $upstream "" -}}
+{{- end -}}
+{{- /* 脚本用 set -u 运行，上游别处还用到 Bob 或 Xnip 的变量就会在运行时报错，所以渲染时先报错。 */ -}}
+{{- if regexMatch `\$\{?(bob|xnip)` $upstream }}{{ fail (printf "chezmoi/upstream.run_onchange_after_setup-apps.sh still uses Bob or Xnip after their removal; %s" $override) }}{{ end -}}
+{{- /* 删掉的设置留下了连续的空行，合并成一行；文件末尾的空行去掉。 */ -}}
+{{- $upstream = regexReplaceAll `\n{3,}` $upstream "\n\n" -}}
+{{- $upstream = regexReplaceAll `\n+\z` $upstream "\n" -}}
+{{- /* Itsycal 只在启动时读取设置，所以本地设置写在上游重新打开 Itsycal 那段前面。 */ -}}
+{{- $reopen := "for id in $itsycal; do\n  open -b \"$id\"\ndone\n" -}}
+{{- $parts := splitList $reopen $upstream -}}
+{{- if ne (len $parts) 2 }}{{ fail (printf "chezmoi/upstream.run_onchange_after_setup-apps.sh no longer reopens Itsycal exactly once at the end; %s" $override) }}{{ end -}}
+{{ index $parts 0 -}}
+defaults write $itsycal ShowEventDays -int 7
+defaults write $itsycal ClockFormat -string HH:mm:ss
+defaults write $itsycal ShowMonthInIcon -bool true
+defaults write $itsycal SizePreference -float 1
+defaults write $itsycal ThemePreference -int 2
+
+{{ $reopen }}{{ index $parts 1 -}}

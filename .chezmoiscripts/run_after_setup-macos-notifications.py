@@ -14,13 +14,26 @@ SILENT_BANNERS = {
     "lock": True, "badge": False, "sound": False,
 }
 POLICY = {
+    "com.apple.AppStore": {**SILENT_BANNERS, "style": "none", "badge": True},
     "com.apple.FaceTime": {"allow": False},
     "com.apple.Home": {"allow": False},
     "com.apple.Passbook": {"allow": False},
+    "com.apple.Passwords": {
+        "allow": True, "style": "temporary", "center": True,
+        "lock": True, "sound": False,
+    },
     "com.apple.Photos": {"allow": False},
+    "com.apple.ScriptEditor2": SILENT_BANNERS,
+    "com.apple.finder": SILENT_BANNERS,
     "com.apple.gamecenter": {"allow": False},
     "com.apple.mobilephone": {"allow": False},
     "com.apple.tips": {"allow": False},
+    "com.google.Chrome": SILENT_BANNERS,
+    "com.google.Chrome.beta": {"allow": False},
+    "com.google.Chrome.beta.framework.AlertNotificationService": {"allow": False},
+    "com.google.Chrome.framework.AlertNotificationService": SILENT_BANNERS,
+    "com.google.chrome.for.testing": {"allow": False},
+    "com.google.chrome.for.testing.framework.AlertNotificationService": {"allow": False},
     "com.openai.codex": {**SILENT_BANNERS, "badge": True, "sound": True},
     "com.superlogical.rex": {
         **SILENT_BANNERS, "style": "persistent", "lock": False, "grouping": 0,
