@@ -1,0 +1,118 @@
+{{- $upstream := includeTemplate "chezmoi/upstream.run_onchange_after_setup-macos-defaults.sh" . -}}
+{{- /*
+这个脚本继承上游的 macOS 设置脚本，删掉其中一部分设置，再加上本机的设置。
+
+继承了什么：
+除了下面「没有继承什么」列出的，上游的设置都继承，上游以后新增的设置也会跟着生效。
+- 列表排序方式用 Universal
+- 短日期格式用 y-MM-dd
+- 24 小时制
+- 深色外观
+- 首选语言：英语（美国）、简体中文
+- 度量单位用厘米
+- 使用公制
+- 温度用摄氏度
+- 关闭长按出现的重音字符菜单
+- 按键重复前的延迟设为 15
+- 按键重复速度设为 2
+- 关闭自动大写
+- 关闭破折号替换
+- 关闭智能引号
+- 关闭自动拼写纠正
+- Caps Lock 切换到 ABC
+- Dock 放在屏幕左侧
+- 清空 Dock 里固定的文件和文件夹
+- 右下触发角不做任何事
+- 菜单栏时钟不显示日期
+- 菜单栏时钟不显示星期
+- Spotlight 图标移出菜单栏
+- Timer 移出菜单栏
+- Finder 显示隐藏文件
+- Finder 搜索默认在当前文件夹
+- Finder 改扩展名不警告
+- Finder 默认列表视图
+- Finder 新窗口打开 Downloads
+- 桌面不显示硬盘
+- 系统输入源列表整个替换为 ABC、表情与符号、重音字符菜单
+- 关闭辅助功能快捷键（编号 15 到 26）
+- 关闭 Ctrl+Space 切换到上一个输入法（编号 60）
+- 启用 Ctrl+Option+Space 切换到下一个输入法（编号 61）
+- 关闭 Cmd+Space 打开 Spotlight（编号 64）
+- 关闭 Cmd+Option+Space 打开 Finder 搜索窗口（编号 65）
+- 插电时不 idle sleep
+上游最后重启 ControlCenter、Dock 和 Finder，把设置应用到当前会话，再提示重新登录，这些也都保留。
+
+没有继承什么：
+- 区域里的「一周从周一开始」（fw=mon）
+- 关闭输入框里显示的输入法标记
+- 关闭三指上下滑动手势
+- Dock 自动隐藏
+- 关闭 Launchpad 的捏合手势
+- Dock 里固定的 app 整个替换为 App Store、Apps、Messages、System Settings
+- 左下触发角锁屏
+- 第三方输入法列表整个替换为 Squirrel（本机用 WeType）
+- 关闭编号 164 的快捷键（没有设按键，上游没写用途）
+- 关闭编号 260 的快捷键（Cmd+Esc，上游没写用途）
+
+本地改了什么：
+- 区域设为 en_US，一周按美国默认从周日开始
+- 显示所有文件扩展名
+- F1 到 F12 当作标准功能键
+- 触控板轻点代替按下
+- Dock 最小化效果用缩放
+- Dock 图标不跳动
+- Dock 图标大小设为 40
+- 右上触发角启动屏幕保护程序
+- 不在网络卷上写 .DS_Store
+- 不在 USB 设备上写 .DS_Store
+- Finder 窗口底部显示路径栏
+- Finder 窗口底部显示状态栏
+- 菜单栏时钟用模拟表盘
+*/ -}}
+{{- /* 删掉单条设置：连同紧挨在上面的注释、缩进的续行，以及函数结尾的 `}`。每条都必须在上游里恰好出现一次，否则报错。 */ -}}
+{{- range list
+  "defaults write NSGlobalDomain AppleLocale"
+  "defaults write NSGlobalDomain TSMLanguageIndicatorEnabled"
+  "defaults write com.apple.AppleMultitouchTrackpad TrackpadThreeFingerVertSwipeGesture"
+  "defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad TrackpadThreeFingerVertSwipeGesture"
+  "defaults -currentHost write NSGlobalDomain com.apple.trackpad.threeFingerVertSwipeGesture"
+  "defaults write com.apple.dock autohide"
+  "defaults write com.apple.dock showLaunchpadGestureEnabled"
+  "dock_app_tile() {"
+  "defaults write com.apple.dock persistent-apps"
+  "defaults write com.apple.dock wvous-bl-corner"
+  "defaults write com.apple.dock wvous-bl-modifier"
+  "defaults write com.apple.inputsources AppleEnabledThirdPartyInputSources"
+  "set_hotkey 164"
+  "set_hotkey 260"
+-}}
+{{-   $setting := printf `(?m)^(#.*\n)*%s( .*)?\n([ \t].*\n)*(\}\n)?` (regexQuoteMeta .) -}}
+{{-   if ne (len (regexFindAll $setting $upstream -1)) 1 }}{{ fail (printf "chezmoi/upstream.run_onchange_after_setup-macos-defaults.sh no longer has exactly one `%s`; update the override in .chezmoiscripts/run_onchange_after_setup-macos-defaults.sh.tmpl" .) }}{{ end -}}
+{{-   $upstream = regexReplaceAll $setting $upstream "" -}}
+{{- end -}}
+{{- /* 去掉 Dock 的 app 列表后，上游别处再调用 dock_app_tile 就会在运行时报错，所以渲染时先报错。 */ -}}
+{{- if contains "dock_app_tile" $upstream }}{{ fail "chezmoi/upstream.run_onchange_after_setup-macos-defaults.sh still calls dock_app_tile after its removal; update the override in .chezmoiscripts/run_onchange_after_setup-macos-defaults.sh.tmpl" }}{{ end -}}
+{{- /* 删掉的设置留下了连续的空行，合并成一行。 */ -}}
+{{- $upstream = regexReplaceAll `\n{3,}` $upstream "\n\n" -}}
+{{- /* ControlCenter、Dock 和 Finder 重启后才读取新设置，所以本地设置写在上游重启 ControlCenter、Dock 和 Finder 那段前面。 */ -}}
+{{- $reload := `(?m)^(#.*\n)*killall ControlCenter Dock Finder\n` -}}
+{{- if ne (len (regexFindAll $reload $upstream -1)) 1 }}{{ fail "chezmoi/upstream.run_onchange_after_setup-macos-defaults.sh no longer restarts ControlCenter, Dock, and Finder exactly once; update the override in .chezmoiscripts/run_onchange_after_setup-macos-defaults.sh.tmpl" }}{{ end -}}
+{{- $reload = regexFind $reload $upstream -}}
+{{- $parts := splitList $reload $upstream -}}
+{{ index $parts 0 -}}
+defaults write NSGlobalDomain AppleLocale -string "en_US"
+defaults write NSGlobalDomain AppleShowAllExtensions -bool true
+defaults write NSGlobalDomain com.apple.keyboard.fnState -bool true
+defaults write com.apple.AppleMultitouchTrackpad Clicking -bool true
+defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking -bool true
+defaults write com.apple.dock mineffect -string scale
+defaults write com.apple.dock no-bouncing -bool true
+defaults write com.apple.dock tilesize -int 40
+defaults write com.apple.dock wvous-tr-corner -int 5
+defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool true
+defaults write com.apple.desktopservices DSDontWriteUSBStores -bool true
+defaults write com.apple.finder ShowPathbar -bool true
+defaults write com.apple.finder ShowStatusBar -bool true
+defaults write com.apple.menuextra.clock IsAnalog -bool true
+
+{{ $reload }}{{ index $parts 1 -}}

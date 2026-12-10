@@ -63,7 +63,7 @@ JSON 和 TOML modifier 在解析后的值已经一致时原样输出输入，所
 
 源文件管理可移植、长期的偏好，包括操作习惯，前提是它们应该在多台机器间保持一致。和默认值相同的便利设置不写出来，除非显式值用来守住仓库边界，或者抵消观察到的回写漂移。生成的运行时状态、机器特定的路径和在别处同步的设置，留给它们自己的系统。
 
-[macOS 设置脚本](../.chezmoiscripts/run_onchange_after_setup-macos-defaults.sh)由本仓库维护，管理 Apple 自带的偏好，每个 key 的含义写在旁边的注释里。首选语言用整个数组写入，手动添加的语言在重跑后不会保留；语言、区域和外观在下次登录时生效，不在当前会话生效。[app 设置脚本](../.chezmoiscripts/run_onchange_after_setup-apps.sh)管理用 `defaults` 写入的第三方偏好，并通过 System Events 注册登录项，System Events 写的是登录项数据库，不是某个偏好域。固定的单个归档值也由这个脚本作为数据写入。
+[macOS 设置脚本](../.chezmoiscripts/run_onchange_after_setup-macos-defaults.sh.tmpl)管理 Apple 自带的界面和电源偏好。它是覆盖层：去掉上游的一周从周一开始、输入法标记、第三方输入法列表、三指手势、Dock 的自动隐藏、app 列表和左下触发角、部分系统快捷键，再写入本机的区域、文件扩展名、功能键、触控板轻点、Dock 的最小化效果、图标跳动和图标大小、右上触发角、`.DS_Store`、Finder 的路径栏和状态栏、模拟表盘的菜单栏时钟；继承和去掉了哪些设置，列在脚本开头的注释里。首选语言用整个数组写入，手动添加的语言在重跑后不会保留；语言、区域和外观在下次登录时生效，不在当前会话生效。[app 设置脚本](../.chezmoiscripts/run_onchange_after_setup-apps.sh)管理用 `defaults` 写入的第三方偏好，并通过 System Events 注册登录项，System Events 写的是登录项数据库，不是某个偏好域。固定的单个归档值也由这个脚本作为数据写入。
 
 [通知脚本](../.chezmoiscripts/run_after_setup-macos-notifications.py)管理 usernoted 存储里选定的各 app 偏好。这个存储还保存通知注册数据，放在一个 group container 里，macOS 只允许宿主 app 有完全磁盘访问权限的终端打开它；没有这个权限时，apply 会在这一步停下。脚本在两次 apply 之间保留待重启 usernoted 的标记，因为存储里的值一致不能证明 usernoted 已经用上了它们。flags 的位布局是 macOS 私有的，把新的大版本加进脚本支持的列表之前，要先对照系统设置重新核对。改写选定字段要写回整个 `apps` 数组，所以读和写之间改动的注册或偏好可能被覆盖，即使那个 app 不在策略里；这个风险是接受的。重启 usernoted 可能清掉正在显示的横幅。
 
