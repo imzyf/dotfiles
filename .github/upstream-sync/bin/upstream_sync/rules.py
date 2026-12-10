@@ -3,11 +3,20 @@
 from __future__ import annotations
 
 import fnmatch
+import os
 from dataclasses import dataclass, field
 from typing import Callable, Iterable
 
-HANDLING = ("follow", "own", "watch", "skip")
+HANDLING = ("follow", "inherit", "reference", "watch", "skip")
+FOLLOWED = ("follow", "inherit", "reference")  # 本地整份接受上游改动的处理方式
 REGISTERED = ("local",)
+USAGE = {
+    "follow": "'follow PATTERN'",
+    "inherit": "'inherit PATH > LOCAL_PATH [= OVERLAY]'",
+    "reference": "'reference PATTERN' or 'reference PATH > LOCAL_PATH = LOCAL_FILE'",
+    "watch": "'watch PATTERN'",
+    "skip": "'skip PATTERN'",
+}
 GLOB_CHARS = frozenset("*?[")
 
 
@@ -17,7 +26,7 @@ class Rule:
     kind: str
     pattern: str
     dest: str | None = None
-    overlay: str | None = None  # `= 覆盖层` 写明的本地覆盖层；None 时按 registered() 的默认路径
+    overlay: str | None = None  # `=` 写明的本地文件；None 时按 overlay_path() 的默认路径
 
 
 @dataclass
@@ -27,17 +36,20 @@ class Rules:
     local: list[Rule] = field(default_factory=list)  # local 规则，模式匹配本地路径，不是上游路径
 
     def registered(self) -> list[Rule]:
-        """local 规则，加上每条 `follow X > 副本` 隐含的本地覆盖层。
+        """local 规则，加上每条带 `> 副本` 的规则隐含登记的本地文件。
 
-        覆盖层引入副本再修改，代替上游 X，所以不用另外登记。规则用 `= 覆盖层` 写明时就是它；否则 X 本来
-        就按模板渲染时是 X，不是模板时是加了 chezmoi .tmpl 后缀的 X.tmpl。
+        这个本地文件代替上游 X 部署，所以不用另外登记。
         """
-        implied = [
-            Rule(r.line, "local", r.overlay or (r.pattern if is_template(r.pattern) else r.pattern + ".tmpl"))
-            for r in self.handling
-            if r.dest
-        ]
+        implied = [Rule(r.line, "local", overlay_path(r)) for r in self.handling if r.dest]
         return self.local + implied
+
+
+def overlay_path(rule: Rule) -> str:
+    """带 `> 副本` 的规则代替上游 X 的本地文件。
+
+    规则用 `=` 写明时就是它；否则 X 本来就按模板渲染时是 X，不是模板时是加了 chezmoi .tmpl 后缀的 X.tmpl。
+    """
+    return rule.overlay or (rule.pattern if is_template(rule.pattern) else rule.pattern + ".tmpl")
 
 
 def is_template(path: str) -> bool:
@@ -70,21 +82,17 @@ def parse(text: str) -> tuple[Rules, list[str]]:
             bases.append(number)
             rules.base = fields[1]
         elif kind in HANDLING:
-            if len(fields) == 2:
+            mapped = len(fields) in (4, 6) and fields[2] == ">" and (len(fields) == 4 or fields[4] == "=")
+            overlay = fields[5] if mapped and len(fields) == 6 else None
+            if len(fields) == 2 and kind != "inherit":
                 rules.handling.append(Rule(number, kind, fields[1]))
-            elif len(fields) in (4, 6) and fields[2] == ">" and (len(fields) == 4 or fields[4] == "="):
-                overlay = fields[5] if len(fields) == 6 else None
-                if kind != "follow":
-                    errors.append(f"line {number}: '>' is only allowed on follow rules")
-                elif GLOB_CHARS & set(fields[1]) or (overlay and GLOB_CHARS & set(overlay)):
+            elif mapped and (kind == "inherit" or (kind == "reference" and overlay)):
+                if GLOB_CHARS & set(fields[1]) or (overlay and GLOB_CHARS & set(overlay)):
                     errors.append(f"line {number}: the paths of a '>' rule must be literal paths")
                 else:
                     rules.handling.append(Rule(number, kind, fields[1], dest=fields[3], overlay=overlay))
             else:
-                errors.append(
-                    f"line {number}: expected '{kind} PATTERN' or 'follow PATH > LOCAL_PATH [= OVERLAY]' "
-                    "(paths cannot contain spaces)"
-                )
+                errors.append(f"line {number}: expected {USAGE[kind]} (paths cannot contain spaces)")
         elif kind in REGISTERED:
             if len(fields) != 2:
                 errors.append(f"line {number}: expected '{kind} PATTERN' (paths cannot contain spaces)")
@@ -126,12 +134,12 @@ def classify(rules: Rules, path: str) -> Classification:
         if matches(candidate.pattern, path):
             rule = candidate
     local = None
-    if rule is not None and rule.kind == "follow":
+    if rule is not None and rule.kind in FOLLOWED:
         local = rule.dest + path[len(rule.pattern):] if rule.dest else path
     # 登记的本地路径归本仓库，不管处理方式规则的顺序，上游都不能写进来。watch 和 skip 本来就不写本地文件，
     # 按它们分类，表示用户已经决定不用上游这个文件，不算冲突。
     owner = next((r for r in rules.registered() if matches(r.pattern, local or path)), None)
-    if owner is not None and (rule is None or rule.kind in ("follow", "own")):
+    if owner is not None and (rule is None or rule.kind in FOLLOWED):
         return Classification(owner.kind, None, owner)
     if rule is None:
         return Classification(None, None, None)
@@ -153,9 +161,10 @@ def validate(
     upstream_files: Iterable[str],
     base_exists: Callable[[str], bool],
     local_exists: Callable[[str], bool],
+    read_local: Callable[[str], str | None],
     local_files: Iterable[str] = (),
 ) -> tuple[Rules, Report]:
-    """errors 里的问题必须停下来；其余各项只写进报告提醒用户。"""
+    """errors 里的问题必须停下来；其余各项只写进报告提醒用户。read_local 返回本地文件的内容，不存在时返回 None。"""
     rules, errors = parse(text)
     report = Report(errors=errors)
     if rules.base and not base_exists(rules.base):
@@ -163,10 +172,27 @@ def validate(
     for rule in rules.handling:
         if rule.dest and not local_exists(rule.dest):
             report.errors.append(f"line {rule.line}: local path {rule.dest} does not exist")
+        if not rule.dest:
+            continue
+        overlay = overlay_path(rule)
+        if rule.kind == "reference":
+            if not local_exists(overlay):
+                report.errors.append(f"line {rule.line}: local file {overlay} does not exist")
+            continue
+        # 覆盖层不再引入副本，就成了另写的本地文件，规则应该改成 reference。引入方式各不相同（includeTemplate
+        # 的模板名、源目录路径、Ruby 的 File.join），共同点是都写出副本的文件名。
+        content = read_local(overlay)
+        if content is None:
+            report.errors.append(f"line {rule.line}: overlay {overlay} does not exist")
+        elif os.path.basename(rule.dest) not in content:
+            report.errors.append(
+                f"line {rule.line}: overlay {overlay} does not name the copy {os.path.basename(rule.dest)}; "
+                "a local file that does not include the copy needs a reference rule"
+            )
 
     files = list(upstream_files)
     winners: dict[str, Rule] = {}
-    landed: set[str] = set()  # 处理方式规则让本地放着的文件：跟随文件的本地路径和自己维护的文件
+    landed: set[str] = set()  # 处理方式规则让本地放着的文件：跟随文件的本地路径
     for path in files:
         c = classify(rules, path)
         if c.rule is None:
@@ -177,8 +203,6 @@ def validate(
             report.conflicts.append((path, c.rule))
         elif c.local:
             landed.add(c.local)
-        elif c.kind == "own":
-            landed.add(path)
     for rule in rules.handling:
         hits = [p for p in files if matches(rule.pattern, p)]
         if not hits:

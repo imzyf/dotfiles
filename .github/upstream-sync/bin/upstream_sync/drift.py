@@ -85,7 +85,7 @@ def drift(cfg: sync.Config, checkout: str) -> list[Drift]:
     result = []
     for path in sorted(paths):
         c = rules_mod.classify(rules, path)
-        if c.kind != "follow" or c.local is None:
+        if c.local is None:
             continue
         pending = first_pending.get(path)
         expected = entry(rewrites.get(pending, f"{pending}^") if pending else mirror, path, cfg.repo)

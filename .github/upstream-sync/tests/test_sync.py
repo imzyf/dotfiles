@@ -76,14 +76,16 @@ class Fixture(unittest.TestCase):
 
         write(self.repo, ".chezmoiscripts/run_a.sh", "echo a\n", executable=True)
         write(self.repo, ".chezmoitemplates/zsh/upstream.dot_zshrc", "zshrc v1\n")
+        write(self.repo, "dot_zshrc.tmpl", '{{ includeTemplate "zsh/upstream.dot_zshrc" . }}')
         write(self.repo, "Brewfile", "brew 'mine'\n")
         write(
             self.repo,
             sync.RULES_PATH,
             f"base {self.base}\n"
             "follow .chezmoiscripts/**\n"
-            "follow dot_zshrc > .chezmoitemplates/zsh/upstream.dot_zshrc\n"
-            "own Brewfile\n"
+            "inherit dot_zshrc > .chezmoitemplates/zsh/upstream.dot_zshrc\n"
+            "skip Brewfile\n"
+            "local Brewfile\n"
             "watch docs/**\n",
         )
         commit(self.repo, "local main")
@@ -209,7 +211,7 @@ class PrepareTest(Fixture):
         first = self.ticket_messages()[0]
         self.assertTrue(first.startswith("feat: add b\n\nUpstream body.\n\nApplied:\n"))
         self.assertIn("Applied:\n  .chezmoiscripts/run_a.sh\n  .chezmoiscripts/run_b.sh (added)\n", first)
-        self.assertIn("Not applied:\n  Brewfile (own)\n  docs/notes.md (watch)\n", first)
+        self.assertIn("Not applied:\n  Brewfile (skip)\n  docs/notes.md (watch)\n", first)
         self.assertIn("New upstream files:\n  .chezmoiscripts/run_b.sh\n", first)
         self.assertTrue(first.endswith(f"Upstream-Commit: {c1}\nUpstream-Author: Upstream Author\nUpstream-Decision: pending"))
 
@@ -283,7 +285,7 @@ class PrepareTest(Fixture):
         message = self.ticket_messages()[0]
         self.assertIn("Failed to apply:\n  .chezmoitemplates/zsh/upstream.dot_zshrc: differs from upstream before this commit\n", message)
         self.assertIn("Applied:\n  none\n", message)
-        self.assertIn("Not applied:\n  dot_zshrc -> .chezmoitemplates/zsh/upstream.dot_zshrc (follow)\n", message)
+        self.assertIn("Not applied:\n  dot_zshrc -> .chezmoitemplates/zsh/upstream.dot_zshrc (inherit)\n", message)
         self.assertEqual(git("diff", "--stat", "main", self.cfg.ticket, cwd=self.repo), "")
 
     def test_skips_upstream_merge_commits(self):
@@ -475,13 +477,13 @@ class TaskTest(Fixture):
     def test_rule_change_on_main_reprepares_pending_commits(self):
         self.upstream_commit("one", {"dot_zshrc": "zshrc v2\n"})
         sync.run_task(self.cfg, TODAY)
-        rules = read(self.repo, sync.RULES_PATH).replace("follow dot_zshrc > .chezmoitemplates/zsh/upstream.dot_zshrc", "own dot_zshrc")
+        rules = read(self.repo, sync.RULES_PATH).replace("inherit dot_zshrc > .chezmoitemplates/zsh/upstream.dot_zshrc", "skip dot_zshrc")
         write(self.repo, sync.RULES_PATH, rules)
-        commit(self.repo, "own zshrc")
+        commit(self.repo, "skip zshrc")
         sync.run_task(self.cfg, TODAY)
         self.assertTrue(succeeds("merge-base", "--is-ancestor", "main", self.cfg.ticket, cwd=self.repo))
         [message] = self.ticket_messages()
-        self.assertIn("dot_zshrc (own)", message)
+        self.assertIn("dot_zshrc (skip)", message)
 
     def test_no_remaining_commits_resets_ticket_to_main(self):
         one = self.upstream_commit("one", {"dot_zshrc": "zshrc v2\n"})

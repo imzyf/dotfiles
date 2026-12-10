@@ -184,6 +184,14 @@ def ensure_worktree(cfg: Config) -> None:
         raise SyncError(f"{cfg.worktree} has uncommitted changes")
 
 
+def _read_text(path: str) -> str | None:
+    try:
+        with open(path, errors="replace") as handle:
+            return handle.read()
+    except (FileNotFoundError, IsADirectoryError):
+        return None
+
+
 def load_rules(cfg: Config, tree: str) -> tuple[rules_mod.Rules, rules_mod.Report]:
     path = os.path.join(tree, RULES_PATH)
     try:
@@ -199,6 +207,7 @@ def load_rules(cfg: Config, tree: str) -> tuple[rules_mod.Rules, rules_mod.Repor
             "merge-base", "--is-ancestor", base, f"refs/heads/{cfg.mirror}", cwd=cfg.repo
         ),
         local_exists=lambda p: os.path.lexists(os.path.join(tree, p)),
+        read_local=lambda p: _read_text(os.path.join(tree, p)),
         local_files=git("ls-files", "--cached", "--others", "--exclude-standard", cwd=tree).splitlines(),
     )
 
@@ -269,12 +278,12 @@ def plan(
     follow_lines: list[str] = []
     for change in changes(cfg, rewrites or f"{commit}^", commit):
         c = rules_mod.classify(rules, change.path)
-        if c.kind != "follow" or c.local is None:
+        if c.local is None:
             result.not_applied.append(_label(change.path, [c.kind or "unclassified"] + change.notes()))
             continue
         target = change.path if c.local == change.path else f"{change.path} -> {c.local}"
         shown = _label(target, change.notes())
-        follow_lines.append(_label(target, ["follow"] + change.notes()))
+        follow_lines.append(_label(target, [c.kind] + change.notes()))
         current = entry(tree_commit, c.local, cfg.repo)
         if current == change.new:
             continue  # 本地已经是上游这个 commit 之后的内容

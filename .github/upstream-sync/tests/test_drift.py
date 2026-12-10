@@ -28,7 +28,7 @@ class DriftTest(Fixture):
 
     def test_matching_files_and_files_not_followed_are_not_reported(self):
         self.mirror()
-        # Brewfile 是 own，本地内容和上游不同。
+        # Brewfile 是 skip，本地内容和上游不同。
         self.assertEqual(drift(self.cfg, self.repo), [])
 
     def test_hand_edit_of_copy_is_reported_against_upstream_path(self):
