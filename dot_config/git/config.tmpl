@@ -21,5 +21,8 @@
 [includeIf "hasconfig:remote.*.url:git@{{ .private.gitlabHost }}:*/**"]
   path = gitlab.config
 
+[includeIf "hasconfig:remote.*.url:https://{{ .private.gitlabHost }}/**"]
+  path = gitlab.config
+
 [includeIf "gitdir:~/Code/"]
   path = performance.config

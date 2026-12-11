@@ -3,6 +3,6 @@
 {{- $include := "Include config.vmiss\n" -}}
 {{- if ne (len (splitList $include $upstream)) 2 }}{{ fail "ssh/upstream.private_config no longer contains exactly one `Include config.vmiss`; update the override in private_dot_ssh/private_config.tmpl" }}{{ end -}}
 {{ replace $include "Include config.vps\n" $upstream }}
-# Serve the card's authentication key to every host, not only the code hosts above.
+# Serve the card's authentication key to every host, not only github.com above.
 Host *
   IdentityAgent ~/.gnupg/S.gpg-agent.ssh

@@ -233,13 +233,13 @@ GitHub 验证 YubiKey 签名密钥的 OpenPGP 签名。GitLab 用注册在 GitLa
 
 [`run_onchange_after_setup-gitconfig.sh.tmpl`](../.chezmoiscripts/run_onchange_after_setup-gitconfig.sh.tmpl) 从 `gpg --card-status` 读取密钥 ID，把带这个 ID 的 [`github.config`](../.chezmoitemplates/git/github.config) 和带导出的认证密钥（Git 的 `key::` 形式）的 [`gitlab.config`](../.chezmoitemplates/git/gitlab.config) 装到 `~/.config/git/`，所以签名不读 `~/.ssh` 下的任何文件。它先把 Maskey 里的 GitLab 姓名和邮箱写进新文件，再替换旧文件，所以读取失败时会保留之前的 `gitlab.config`，GitLab 仓库不会用 GitHub 身份提交。
 
-`~/.config/git/config` 是覆盖层，去掉上游结尾的 include，换成本仓库的规则。全局 `[user]` 是个人身份，另外加了几个本地 alias。remote 指向 GitHub（SSH 或 HTTPS）的仓库引入 `github.config`，remote 指向私有 GitLab host 的仓库引入 `gitlab.config`，`~/Code/` 下的仓库引入 `performance.config`。`github.config` 也是覆盖层，把上游的 `[user]` 换成本仓库的 GitHub 身份，签名设置照用上游。
+`~/.config/git/config` 是覆盖层，去掉上游结尾的 include，换成本仓库的规则。全局 `[user]` 是个人身份，另外加了几个本地 alias。remote 指向 GitHub（SSH 或 HTTPS）的仓库引入 `github.config`，remote 指向私有 GitLab host（SSH 或 HTTPS）的仓库引入 `gitlab.config`，`~/Code/` 下的仓库引入 `performance.config`。`github.config` 也是覆盖层，把上游的 `[user]` 换成本仓库的 GitHub 身份，签名设置照用上游。
 
 换上存有不同密钥的 YubiKey 时，两个脚本都不会自己重跑，因为 GPG 脚本在 Homebrew keg 变化时重跑，不在换卡时重跑。插上新卡，在交互式终端里按[单个脚本的重新调度、检查和 apply 步骤](SETUP.md#重跑安装脚本)，先处理 `setup-gpg-agent.sh`，让它导入新卡的公钥，再处理 `setup-gitconfig.sh`，它每次重跑都自己推导密钥。
 
-[`git-ssh-gpg-agent`](../dot_config/git/executable_git-ssh-gpg-agent) 的存在原因是：gpg-agent 在 `~/.gnupg/S.gpg-agent.ssh` 提供卡上的 SSH 密钥，而 shell 的 `SSH_AUTH_SOCK` 指向 macOS 的 ssh-agent。这个 wrapper 把 `SSH_AUTH_SOCK` 指向 gpg-agent 的 socket，再为 Git 的 `core.sshCommand` 运行 `ssh`，或作为 `gpg.ssh.program` 运行 `ssh-keygen`。Claude Code 的 sandbox 用 `GIT_SSH_COMMAND` 覆盖 `core.sshCommand`，让 Git 经过它的 SSH 代理，这时 SSH 客户端依靠 SSH 配置里的 `IdentityAgent` 连到 gpg-agent，[共享的 sandbox Unix socket 列表](../.chezmoitemplates/sandbox/allowed-unix-sockets.json)让它能访问 gpg-agent。
+[`git-ssh-gpg-agent`](../dot_config/git/executable_git-ssh-gpg-agent) 的存在原因是：gpg-agent 在 `~/.gnupg/S.gpg-agent.ssh` 提供卡上的 SSH 密钥，而 shell 的 `SSH_AUTH_SOCK` 指向 macOS 的 ssh-agent。这个 wrapper 把 `SSH_AUTH_SOCK` 指向 gpg-agent 的 socket，再作为 GitLab 的 `gpg.ssh.program` 运行 `ssh-keygen`。Git 通过 HTTPS 访问 GitHub 和 GitLab，认证用 `gh` 和 `glab` 的 credential helper，私有 GitLab 的 SSH URL 由全局 Git 配置改写成 HTTPS。SSH 配置里的 `IdentityAgent` 让 `git@github.com:` URL 和直接运行的 `ssh` 继续可用，[共享的 sandbox Unix socket 列表](../.chezmoitemplates/sandbox/allowed-unix-sockets.json)让 sandbox 里的命令能访问 gpg-agent。
 
-[SSH 配置](../private_dot_ssh/private_config.tmpl)是覆盖层：把上游引入的私有 host 配置换成本仓库加密的 `config.vps`，并在结尾对所有 host 用 `IdentityAgent` 指向 gpg-agent 的 socket，不经过 Git 也能用卡上的认证密钥。上游只对 `github.com` 和 `gitlab.*` 指定 gpg-agent。通过 `ssh.github.com` 连接 GitHub 和引入 OrbStack 的 SSH 配置都照用上游。改这个 socket 时，要一起改 SSH 配置覆盖层、wrapper 和共享的 sandbox Unix socket 列表。
+[SSH 配置](../private_dot_ssh/private_config.tmpl)是覆盖层：把上游引入的私有 host 配置换成本仓库加密的 `config.vps`，并在结尾对所有 host 用 `IdentityAgent` 指向 gpg-agent 的 socket，不经过 Git 也能用卡上的认证密钥。上游只对 `github.com` 指定 gpg-agent。通过 `ssh.github.com` 连接 GitHub 和引入 OrbStack 的 SSH 配置都照用上游。改这个 socket 时，要一起改 SSH 配置覆盖层、wrapper 和共享的 sandbox Unix socket 列表。
 
 ### 凭据
 
