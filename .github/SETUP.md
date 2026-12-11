@@ -46,7 +46,7 @@ sh -c "$(curl -fsLS https://get.chezmoi.io)" -- -b "$(mktemp -d)" init --apply i
 
 如果安装中途失败，按报错处理后重新运行刚才那条命令，chezmoi 会按[脚本生命周期](https://www.chezmoi.io/user-guide/use-scripts-to-perform-actions/)接着执行。
 
-安装完成后运行 `gh auth login`。Git 通过 HTTPS push 到 GitHub、拉取私有仓库时都用这个登录，后台升级任务也只有登录后才会升级 gh 扩展。
+安装完成后运行 `gh auth login -p https`。Git 通过 HTTPS push 到 GitHub、拉取私有仓库时都用这个登录，后台升级任务也只有登录后才会升级 gh 扩展。
 
 如果你用 [Rex](https://www.superlogical.com/rex)，手动安装并打开它，然后在普通的 Rex pane 里运行一次 `setup-rex`。`chezmoi apply` 写入的 Rex 设置在重新打开 app 后生效。
 
