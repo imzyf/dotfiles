@@ -20,8 +20,6 @@ end
 brew "php"
 # Dependency Manager for PHP
 brew "composer"
-# Open source programming language to build simple/reliable/efficient software
-brew "go"
 # Process YAML, JSON, XML, CSV and properties documents from the CLI
 brew "yq"
 # Desktop password and login vault
