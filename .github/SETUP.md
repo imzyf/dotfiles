@@ -48,7 +48,7 @@ sh -c "$(curl -fsLS https://get.chezmoi.io)" -- -b "$(mktemp -d)" init --apply i
 
 安装完成后运行 `gh auth login -p https`。Git 通过 HTTPS push 到 GitHub、拉取私有仓库时都用这个登录，后台升级任务也只有登录后才会升级 gh 扩展。
 
-如果你用 [Rex](https://www.superlogical.com/rex)，手动安装并打开它，然后在普通的 Rex pane 里运行一次 `setup-rex`。`chezmoi apply` 写入的 Rex 设置在重新打开 app 后生效。
+如果你用 [Rex](https://www.superlogical.com/rex)，手动安装并打开它，然后在普通的 Rex pane 里运行一次 `setup-rex`。`chezmoi apply` 写入的 Rex 设置在重新打开 app 后生效。装好 Rex 后再运行一次 `chezmoi apply`，Finder 工具栏会加上用 Rex 打开当前目录的按钮。
 
 打开 [agent 浏览器](CONCEPTS.md#agent-浏览器)，也就是第一个 Claude Code、Codex 或 Pi 会话启动的 Google Chrome Beta（也可以在终端里运行 `chrome-agent` 启动），在里面登录 ChatGPT、你所在组织的身份提供方和 agent 要用的工作服务；`snow` 会通过这个身份提供方的会话重新登录。其他个人账号不要登录到这个浏览器：如果通过 Google 登录 ChatGPT，之后退出 Google，ChatGPT 仍会保持登录。
 

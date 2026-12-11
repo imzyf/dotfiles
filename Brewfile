@@ -20,8 +20,6 @@ end
 brew "php"
 # Dependency Manager for PHP
 brew "composer"
-# Process YAML, JSON, XML, CSV and properties documents from the CLI
-brew "yq"
 # Desktop password and login vault
 cask "bitwarden"
 # Continuation of Clash Verge - A Clash Meta GUI based on Tauri
@@ -30,14 +28,8 @@ cask "clash-verge-rev"
 cask "dbeaver-community"
 # GIT client
 cask "fork"
-# Free and open-source media player
-cask "iina"
 # Knowledge base that works on top of a local folder of plain text Markdown files
 cask "obsidian"
-# Open source, cross-platform, and extensible code editor
-cask "openineditor-lite"
-# Open source terminal emulator for macOS
-cask "openinterminal-lite"
 # Chinese music streaming application
 cask "qqmusic"
 # Unpacks archive files

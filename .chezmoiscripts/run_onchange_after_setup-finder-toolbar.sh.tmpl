@@ -1,0 +1,99 @@
+{{- /* Rex 是手动安装的，所以装了 Rex 才渲染出它的按钮：装好 Rex 后的下一次 apply，脚本内容变化，会重新运行。VS Code 由 Brewfile 在 before 阶段安装。 */ -}}
+#!/bin/zsh
+set -euo pipefail
+
+source "$CHEZMOI_SOURCE_DIR/.chezmoiscripts/.lib/step.zsh"
+
+# Finder 工具栏按钮，用别的 app 打开 Finder 里的文件或目录。工具栏只能放 app，所以每个按钮都是一个
+# AppleScript 小程序。
+build=$(mktemp -d)
+trap 'rm -rf "$build"' EXIT
+mkdir -p "$HOME/Applications"
+buttons=()
+
+# 用 stdin 里的 AppleScript 构建 "~/Applications/NAME.app"，图标用 ICON。
+build_applet() {
+  local name=$1 icon=$2 bundle_id=$3
+  local applet="$build/$name.app" app="$HOME/Applications/$name.app"
+  cat >"$build/$bundle_id.applescript"
+  step osacompile -o "$applet" "$build/$bundle_id.applescript"
+  cp "$icon" "$applet/Contents/Resources/applet.icns"
+  # 编译出的 asset catalog 优先于 applet.icns，删掉它才会显示 ICON。
+  /usr/libexec/PlistBuddy -c 'Delete :CFBundleIconName' "$applet/Contents/Info.plist"
+  rm "$applet/Contents/Resources/Assets.car"
+  # 运行时不在 Dock 里显示；控制 Finder 的授权按 bundle ID 记录。
+  /usr/libexec/PlistBuddy -c 'Add :LSUIElement bool true' -c "Add :CFBundleIdentifier string $bundle_id" "$applet/Contents/Info.plist"
+  step codesign --force --sign - "$applet"
+  rm -rf "$app"
+  mv "$applet" "$app"
+  buttons+=("$app")
+}
+
+# 打开选中的文件和文件夹，没有选中时打开最前面窗口的目录。
+build_applet 'Open in VS Code' '/Applications/Visual Studio Code.app/Contents/Resources/Code.icns' local.open-in-vscode <<'EOF'
+tell application "Finder"
+	set selectedItems to selection as alias list
+	if selectedItems is {} then
+		try
+			set selectedItems to {insertion location as alias}
+		on error
+			set selectedItems to {path to home folder}
+		end try
+	end if
+end tell
+set itemPaths to ""
+repeat with selectedItem in selectedItems
+	set itemPaths to itemPaths & " " & quoted form of POSIX path of selectedItem
+end repeat
+do shell script "open -b com.microsoft.VSCode" & itemPaths
+EOF
+{{- if stat "/Applications/Rex.app" }}
+
+# 在第一个选中的文件夹，或者第一个选中的文件所在的目录新开一个 Rex tab，没有选中时用最前面窗口的目录。
+build_applet 'Open in Rex' '/Applications/Rex.app/Contents/Resources/App Icon.icns' local.open-in-rex <<'EOF'
+tell application "Finder"
+	set selectedItems to selection
+	if selectedItems is {} then
+		try
+			set targetFolder to insertion location as alias
+		on error
+			set targetFolder to path to home folder
+		end try
+	else if class of item 1 of selectedItems is in {folder, disk} then
+		set targetFolder to item 1 of selectedItems as alias
+	else
+		set targetFolder to container of item 1 of selectedItems as alias
+	end if
+end tell
+do shell script "open -a Rex " & quoted form of POSIX path of targetFolder
+EOF
+{{- end }}
+
+# 每个按钮只记录 app 的路径，Finder 启动时解析路径，找不到的 app 会被去掉。路径里只编码空格。
+toolbar_app_item() {
+  local url="file://${1%/}/"
+  print -r -- "<dict><key>_CFURLString</key><string>${url// /%20}</string><key>_CFURLStringType</key><integer>15</integer></dict>"
+}
+# 每个 "com.apple.finder.loc " 标识（末尾的空格也是标识的一部分）按顺序对应下一个编号的按钮。
+identifiers=(com.apple.finder.BACK)
+items=
+for i in {1..$#buttons}; do
+  identifiers+=('com.apple.finder.loc ')
+  items+="<key>$i</key>$(toolbar_app_item "$buttons[$i]")"
+done
+identifiers+=(
+  com.apple.finder.SWCH
+  NSToolbarSpaceItem
+  com.apple.finder.ARNG
+  com.apple.finder.NFLD
+  com.apple.finder.SHAR
+  com.apple.finder.LABL
+  com.apple.finder.ACTN
+  NSToolbarSpaceItem
+  NSToolbarSpaceItem
+  com.apple.finder.SRCH
+)
+defaults write com.apple.finder "NSToolbar Configuration Browser" -dict-add \
+  "TB Item Identifiers" "<array>$(printf '<string>%s</string>' "${identifiers[@]}")</array>" \
+  "TB Item Plists" "<dict>$items</dict>"
+killall Finder

@@ -65,6 +65,8 @@ JSON 和 TOML modifier 在解析后的值已经一致时原样输出输入，所
 
 [macOS 设置脚本](../.chezmoiscripts/run_onchange_after_setup-macos-defaults.sh.tmpl)管理 Apple 自带的界面和电源偏好。它是覆盖层：去掉上游的一周从周一开始、输入法标记、第三方输入法列表、三指手势、Dock 的自动隐藏、app 列表和左下触发角、部分系统快捷键，再写入本机的区域、文件扩展名、功能键、触控板轻点、Dock 的最小化效果、图标跳动和图标大小、右上触发角、`.DS_Store`、Finder 的路径栏和状态栏、模拟表盘的菜单栏时钟；继承和去掉了哪些设置，列在脚本开头的注释里。首选语言用整个数组写入，手动添加的语言在重跑后不会保留；语言、区域和外观在下次登录时生效，不在当前会话生效。[app 设置脚本](../.chezmoiscripts/run_onchange_after_setup-apps.sh.tmpl)管理用 `defaults` 写入的第三方偏好，并通过 System Events 注册登录项，System Events 写的是登录项数据库，不是某个偏好域。它是覆盖层：去掉本机没装的 Bob、Input Source Pro 和 Xnip，以及 Itsycal 的一周从周一开始，再写入本机 Itsycal 的日程天数、时钟格式、图标里的月份、尺寸和主题；继承和去掉了哪些设置，列在脚本开头的注释里。
 
+[Finder 工具栏脚本](../.chezmoiscripts/run_onchange_after_setup-finder-toolbar.sh.tmpl)在 `~/Applications` 里构建 `Open in VS Code.app` 和 `Open in Rex.app`，并管理 Finder 工具栏的按钮列表。Finder 工具栏只能放 app，所以每个按钮都是一个 AppleScript 小程序，向 Finder 取要打开的路径，再交给 `open`：`Open in VS Code` 用 VS Code 打开选中的文件和文件夹，没有选中时打开最前面窗口的目录；`Open in Rex` 取第一个选中的文件夹，或者第一个选中的文件所在的目录，没有选中时取最前面窗口的目录，Rex 在 app 当前显示的 session 里以这个目录新开一个 tab。第一次点击某个按钮时，macOS 会询问是否允许它控制 Finder。脚本整个替换 `com.apple.finder` 里 `NSToolbar Configuration Browser` 的 `TB Item Identifiers` 和 `TB Item Plists`，工具栏的其他设置留给 Finder，所以在 Finder 里手动调整的按钮，下次脚本运行时会被覆盖。VS Code 由 `Brewfile` 安装，Rex 是手动安装的，所以 Rex 的按钮只在渲染时已经装了 Rex 才会生成；装好 Rex 后的下一次 apply，脚本内容变化，会重新运行。
+
 [通知脚本](../.chezmoiscripts/run_after_setup-macos-notifications.py)管理 usernoted 存储里选定的各 app 偏好。这个存储还保存通知注册数据，放在一个 group container 里，macOS 只允许宿主 app 有完全磁盘访问权限的终端打开它；没有这个权限时，apply 会在这一步停下。脚本在两次 apply 之间保留待重启 usernoted 的标记，因为存储里的值一致不能证明 usernoted 已经用上了它们。flags 的位布局是 macOS 私有的，把新的大版本加进脚本支持的列表之前，要先对照系统设置重新核对。改写选定字段要写回整个 `apps` 数组，所以读和写之间改动的注册或偏好可能被覆盖，即使那个 app 不在策略里；这个风险是接受的。重启 usernoted 可能清掉正在显示的横幅。
 
 ### Shell 启动

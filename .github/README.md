@@ -15,6 +15,7 @@
 - 命令 sandbox 共用的允许列表和凭据目录：[`.chezmoitemplates/sandbox/`](../.chezmoitemplates/sandbox/)
 - 各 agent 的配置片段：[Claude Code](../.chezmoitemplates/claude/settings.json)、[Codex](../.chezmoitemplates/codex/config.toml)、[Pi](../.chezmoitemplates/pi/settings.json)
 - Rex 的设置：[`setup-rex`](../dot_local/bin/executable_setup-rex.tmpl)、[偏好脚本](../.chezmoiscripts/run_onchange_after_setup-rex.sh.tmpl)、[Lua 配置](../dot_config/rex/init.lua)
+- Finder 工具栏按钮：[工具栏脚本](../.chezmoiscripts/run_onchange_after_setup-finder-toolbar.sh.tmpl)
 - 软件包和安装脚本：[`Brewfile`](../Brewfile)、[`.chezmoiscripts/`](../.chezmoiscripts/)
 
 ## 新设备初始化
