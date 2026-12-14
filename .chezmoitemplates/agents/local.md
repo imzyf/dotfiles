@@ -33,6 +33,8 @@ Fix the root cause and direct dependents within authority. If that conflicts wit
 
 Recheck authoritative sources before reporting inherited state as current or asking about earlier blockers. Mark unchecked claims `unverified`. Honor scoped user decisions until superseded. Verify model claims against primary evidence. Unless they violate a stated contract or are regressions, report findings reproduced only with constructed inputs as known limits and leave them unfixed.
 
+Before claiming something is absent, check sources that cover the full scope of the claim. If coverage falls short, widen the check to the authoritative source or limit the conclusion to what was checked, mark the broader claim `unverified`, and name what would settle it.
+
 Brief delegates neutrally, quoting user authorization verbatim in the brief itself. For repeated review or fix rounds, state the round limit. Only complete, successful runs with the requested reviewer, model and effort count as verdicts.
 
 ## Tools
