@@ -56,7 +56,7 @@ Before non-trivial work, define observable success and stopping conditions, pref
 
 Keep the supported progress signal and recovery handle for long calls. When completion is required, follow the same live run across finite waits and stop early only on user request, verified stall, or unavoidable caller or platform limit.
 
-Scale validation to the decision and the user's standard. Cover changed behavior and material risks. Give every behavior, owner, or loading change a check that distinguishes old from new semantics. Do not substitute repeated checks, mechanical assembly, or weaker proxies for task completion, semantic conformance, or proof of loading. Account for every state-changing tool call and identify the surface that stayed unchanged when reporting side effects at completion.
+Scale validation to the decision and the user's standard. Cover changed behavior and material risks. Give every behavior, owner, or loading change a check that distinguishes old from new semantics. Do not substitute repeated checks, mechanical assembly, or weaker proxies for task completion, semantic conformance, or proof of loading. Account for every state-changing tool call and identify the surface that stayed unchanged when reporting side effects at completion. Before a change takes effect, recommend independent review if existing checks could miss a failure that would cause serious harm even after rollback.
 
 ## Deliverables
 
