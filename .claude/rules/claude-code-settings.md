@@ -58,6 +58,7 @@ auto-dream 按用户的决定在不开遥测的情况下打开。`claude` launch
 - 允许 `Bash(oracle:*)`，因为 Oracle session 在调用它的 Skill 那一轮结束后还会继续，那时 frontmatter 的预先批准已经不适用；`oracle` 本身在 sandbox 里运行。`Bash(snow:*)` 配合 sandbox 排除，让直接的 `snow` 调用在 sandbox 外运行：[`~/.local/bin/snow`](../../dot_local/bin/executable_snow) 在 agent 浏览器没有运行时要启动它来完成 SSO 登录，启动 app 只能在 sandbox 外做。排除匹配不到的调用，比如带管道或重定向的，仍然留在 sandbox 里。
 - `Bash(codex:*)` 和 `Bash(pi:*)` 按用户的决定允许：agent 每次运行会选不同的参数，比如关掉审批的 `-c 'approval_policy="never"'`，分类器只看命令文本就会按 `Create Unsafe Agents` 拒绝，而针对每个参数写一条指令也管不到下一个参数。
 - 其他主机上的 CLI 没有全局 allow 规则。Git 这类命令保留 Skill 里范围更窄的授权，除非在当前版本上有复现证明 Claude 拒绝了匹配的授权；`chezmoi` 和 `docker` 虽然被 sandbox 排除，仍然走分类器。
+- `additionalDirectories` 包含 `~/Code/.mbx/targets`，mbx 会把每个 Cargo 项目的 `target` 链接到这里。链接解析后的路径不在工作目录时，Claude Code 即使在 auto 模式也会要求人工确认（[anthropics/claude-code#97585](https://github.com/anthropics/claude-code/issues/97585)）。等 auto 模式能审查这类路径时，再删除这个条目。
 
 ## Auto 模式
 
@@ -74,7 +75,8 @@ auto-dream 按用户的决定在不开遥测的情况下打开。`claude` launch
 - sandbox 里的 socket 客户端，如果 socket 不在 `allowUnixSockets` 里，只会报一个 `Operation not permitted`，没有别的信息；加上 `2>/dev/null` 连这个都看不到，但调用仍然失败。
 - `ps` 和 `pgrep` 被排除，因为 Claude 的 Seatbelt profile 只让 sandbox 里的进程看到同一个 sandbox 里的进程，没有设置能放宽。所以 `ps … | grep` 这样的 pipeline 留在 sandbox 里会失败，而单独的 `pgrep -lf PATTERN` 能用。等 sandbox 里的 `ps -ax` 能列出外面的进程时，删掉这两个条目。
 - `surge-cli` 因为同样的进程边界被排除：它检查控制 socket 背后的 Surge 进程，所以在 sandbox 里即使 socket 已经允许，它也回答 `Surge isn't running on the local machine`，agent 会照字面相信。带管道的调用留在 sandbox 里，同样失败。
-- `~/.claude/settings.json` 的覆盖层按用户的决定排除 `board`：它把事项写进 `BOARD_DATA_DIR` 指向的 git 仓库，不管 agent 从哪个项目调用都要写那里。只排除 Claude Code，Codex 和 Pi 没有对应的排除列表。带管道的调用留在 sandbox 里，写入会报 `Operation not permitted`。
+- `slackcli auth login-auto` 被排除，因为它启动的 Chromium 浏览器在 sandbox 里无法运行，查 Slack 时又会用它续登。例外只匹配登录子命令，所以读取和发送仍在 sandbox 里。
+- `~/.claude/settings.json` 的覆盖层按用户的决定排除 `board`：它把事项写进 `BOARD_DATA_DIR` 指向的 git 仓库，不管 agent 从哪个项目调用都要写那里。这条例外只适用于 Claude Code，Codex 和 Pi 的共享清单不含 `board`。带管道的调用留在 sandbox 里，写入会报 `Operation not permitted`。
 - 保留 `CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=1`：Claude Code 的 Bash 工具说明告诉 agent `cd` 不会延续到下一次 Bash 调用，这个变量让实际行为和说明一致，所以单独的被排除 `git` 调用总是作用于 session 的工作目录。
 
 ### 写入路径
@@ -126,5 +128,5 @@ auto-dream 按用户的决定在不开遥测的情况下打开。`claude` launch
 - `preallow@entwining-claude-marketplace` 是用户自己的插件，它读什么写在它的 README 里。`pluginConfigs` 不声明，让它每台机器的 `model` 和 `effort` 在 apply 后保留。
 - 保留 `leftArrowOpensAgents: false`，防止误把 Rexume worker 转到后台。Rexume 把一个任务绑定到一个对话，用 `←` 转到后台会让对话换一个新的 session ID 继续，任务就不再收集它的 turn，而 `task send` 仍然发给原来那个。这个设置只关掉前台的 `←` 快捷键；`claude agents` 和 `/bg` 仍然能用。等把已注册的 worker 转到后台后仍能收集 turn、送达请求时，再打开这个快捷键。
 - `crossSessionInbound: "accept"` 是用户的决定。不设置时，发送方的权限模式类别和接收方不同时，Claude Code 会扣住这条 peer 消息等待批准；没有声明类别的消息，比如 Rexume 发的，在接收方跳过权限提示时也会被扣住。Rexume 的插件覆盖不到用户停止一个 turn 之后的那段时间，所以 bypass 模式的 worker 会在那里等用户。在这台机器上这个扣留保护不了多少，因为任何能运行 Bash 的 session 都已经能通过 Rex socket 在 sandbox 外执行命令；如果那个 socket 离开 `allowUnixSockets`，重新考虑。
-- Rex 的 `SessionStart` 命令和 Rexume 的 `SessionStart`、`UserPromptSubmit`、`Stop`、`StopFailure` 命令保持原样，这样[它们的安装程序能认出源文件里的注册](../../.github/CONCEPTS.md#rex-集成)。
+- Rex 的 `SessionStart`、`UserPromptSubmit` 命令和 Rexume 的 `SessionStart`、`UserPromptSubmit`、`Stop`、`StopFailure` 命令保持原样，这样[它们的安装程序能认出源文件里的注册](../../.github/CONCEPTS.md#rex-集成)。
 - `worktree.baseRef` 不设置，新 worktree 从 `origin/<default-branch>` 分出，不带上本地 HEAD 的状态。

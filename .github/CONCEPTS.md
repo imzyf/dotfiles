@@ -89,6 +89,8 @@ Desktop 把已注册的偏好存在 `[desktop]` 下，迁移后删除它们的�
 
 `development` 文件系统 profile 独立存在，它的注释说明了写入列表的理由，以及为什么不拒绝任何读取：共享的禁读路径交给 [agent guard](#agent-guard)。其他写入，例如另一个 checkout 里 linked worktree 的共享 Git 目录，要经过批准的提权，在 sandbox 外运行命令。每个 workspace 根目录下精确列出的只读 `.git/config` 和 `.git/hooks`，和 Claude Code、Pi 拒绝写入的一致，但静态条目跟不到 linked worktree 的共享 Git 目录，所以在 profile 让它可写的地方，这个目录不受保护。profile 不复制各工具的缓存列表，也不放行宽泛的命令。文件系统权限不等于授权：凭据和环境文件什么时候可以改，由 [`local.md`](../.chezmoitemplates/agents/local.md) 的 Protected Inputs 决定，文件系统权限也不授权远程 Git 操作或涉及密钥的 chezmoi 操作。
 
+[`sandbox/excluded-commands.json`](../.chezmoitemplates/sandbox/excluded-commands.json) 为 Codex 渲染 `prefix_rule` 的 `allow` 条目，为 Pi 渲染 `excludedCommands`。匹配的命令在 sandbox 外执行，不经过提权审核或 auto review；只有 sandbox 会破坏日常操作、且这个前缀覆盖的所有操作都适合不经审核运行时，才加入这份清单。Slack 登录要启动浏览器，`pgrep` 和指定的 Surge 诊断需要看到 sandbox 外的进程。`ps` 可能输出其他进程的环境变量，故不加入；Surge 的状态修改、配置档导出和 HTTP 探测也不加入。Claude Code 的 `sandbox.excludedCommands` 仍受它自己的权限规则和分类器约束，所以不共用这份清单。
+
 [Browser modifier](../dot_codex/browser/modify_config.toml) 把[它的模板](../.chezmoitemplates/codex/browser/config.toml)覆盖到 Desktop 在那里写入的 full-CDP 和上传允许列表上，有意给予无需确认的 full-CDP 控制，让 agent 的运行不需要有人在键盘前。保留 `~/.codex/plugins/cache/openai-bundled/browser` 作为唯一额外的只读路径，让可信 worker 能加载 Desktop 的 Browser 服务：没有它，Chrome 无法通过可信 RPC 的路径校验（[openai/codex#40254](https://github.com/openai/codex/issues/40254)），而 chezmoi 的 `private_`、`readonly_` 源文件和 `chmod` 都不能建立可信的权限根。只有在删除源文件规则、apply、完全重启 Desktop、确认实际权限表里已经没有这条规则，并且新任务第一次初始化 Chrome 就成功、之前没有尝试或重试之后，才删除这个例外。
 
 `features.network_proxy = true` 对 sandbox 里的命令执行 profile 的域名和 Unix socket 规则。Claude Code、Codex 和 [Pi 的命令 sandbox](#pi-配置) 从 [`sandbox/allowed-domains.json`](../.chezmoitemplates/sandbox/allowed-domains.json) 和 [`sandbox/allowed-unix-sockets.json`](../.chezmoitemplates/sandbox/allowed-unix-sockets.json) 渲染共享的域名和 socket；Claude Code 和 Pi 还渲染那里的其他列表。共享域名列表里由 `tailnetDomain` 渲染的条目在本机是 `*.tailnet.invalid`，`invalid` 是保留的顶级域名，永远解析不到。`allow_local_binding` 让命令能监听和访问 loopback，开发服务器和浏览器 SSO 回调需要这一点。它也关掉了代理的私有地址检查：解析到私有地址的允许列表内主机名会被放行，云 metadata 端点这类不在列表里的私有或链路本地地址只因不在允许列表而被拒绝；Codex 把私有网段放进 `NO_PROXY`，所以直接连局域网地址会在 OS sandbox 里表现为连接错误，而不是策略拒绝。Web search、MCP、Browser 和 Computer Use 有各自的网络控制。修改代理功能后重启 Desktop。
@@ -129,7 +131,7 @@ Claude Code 设置、sandbox 和集成的决定写在 [`.claude/rules/claude-cod
 
 [Pi 扩展包](https://github.com/Entwining/pi-extensions)负责它的扩展的测试和发布；[压缩提示](#共享-agent-指令)扩展留在本仓库，因为它渲染共享的提示文本。[`run_onchange_after_install-pi-extensions.sh`](../.chezmoiscripts/run_onchange_after_install-pi-extensions.sh) 在 CLI 安装之后安装这个 Git 包，包的注册交给 Pi，保留其他包和它们的资源过滤。
 
-命令 sandbox 让 `bash` 工具和 `!` 命令在 [sandbox 策略](../private_dot_pi/private_agent/extensions/sandbox.json.tmpl)下运行，策略文件不存在时拒绝运行这些命令。策略不允许的工作，例如 apply chezmoi、Homebrew 或 launchd 服务，在 Pi 里批准那条命令后运行；`!` 命令没有这种批准，要在用 `--no-sandbox` 启动的 session 里运行。从另一个 agent 的 sandbox shell 里启动的 Pi 会拒绝运行命令，因为 Seatbelt 不能嵌套。
+命令 sandbox 让 `bash` 工具和 `!` 命令在 [sandbox 策略](../private_dot_pi/private_agent/extensions/sandbox.json.tmpl)下运行，策略文件不存在时拒绝运行这些命令。策略不允许的工作，例如 apply chezmoi、Homebrew 或 launchd 服务，由 auto review 或用户批准那条命令后运行；print 和 JSON 模式没有对话框，会拒绝这类操作。`!` 命令没有这种批准，要在用 `--no-sandbox` 启动的 session 里运行。[共享清单](#codex-配置)里的命令只有以单条命令和普通字面参数调用时才匹配 sandbox 例外；早于 v0.0.14 的 Pi 扩展会忽略这个字段。从另一个 agent 的 sandbox shell 里启动的 Pi 会拒绝运行命令，因为 Seatbelt 不能嵌套。
 
 `httpIdleTimeoutMs` 设为 600000，因为 gateway 的 Gemini 模型在第一个 token 之前不发响应头，这可能超过 5 分钟，Pi 默认的 300000 会结束这些请求；gateway 自己也等这么久。
 
@@ -157,7 +159,7 @@ Pi 的 `npmCommand` 对整个 `@earendil-works/*` scope 免除 npm 的[发布时
 
 Rexume 自带的 `rexume` skill 是安装程序写入的 stub，通过 `rexume skill show` 输出已安装版本的指南，所以和[其他工具自带的 skill](#skill-管理)一样不放进源文件；这套环境对被启动 agent 的约束写在[共享 agent 指令](#共享-agent-指令)里。
 
-源文件拥有 [Claude 设置片段](../.chezmoitemplates/claude/settings.json)里 Rex 的 `SessionStart` 条目和 Rexume 的 hook 条目，以及整个 [Codex hooks 文件](../dot_codex/hooks.json)。命令要保持原样，`rex skill setup` 和 `rexume install` 才能认出它们并保持不变。新机器上要在 Codex 里通过 `/hooks` 信任这些 hook；Rexume 的条目要排在 Rex 的后面，插在已信任的条目前面会让 Codex 再问一次。apply 会整个替换 `enabledPlugins` 和 `extraKnownMarketplaces`，所以源文件也声明了 `rexume@rexume` 插件和 `rexume` 目录 marketplace，安装程序因此跳过注册；插件文件、Pi 扩展和 LaunchAgent 仍归安装程序。
+源文件拥有 [Claude 设置片段](../.chezmoitemplates/claude/settings.json)里 Rex 的 `SessionStart`、`UserPromptSubmit` 条目和 Rexume 的 hook 条目，以及整个 [Codex hooks 文件](../dot_codex/hooks.json)。Rex 的 `UserPromptSubmit` 在每次提交提示时报告当前用的是哪个 Rex app。命令要保持原样，`rex skill setup` 和 `rexume install` 才能认出它们并保持不变。新机器上要在 Codex 里通过 `/hooks` 信任这些 hook；同一事件里 Rexume 的条目要排在 Rex 的后面，插在已信任的条目前面会让 Codex 再问一次。apply 会整个替换 `enabledPlugins` 和 `extraKnownMarketplaces`，所以源文件也声明了 `rexume@rexume` 插件和 `rexume` 目录 marketplace，安装程序因此跳过注册；插件文件、Pi 扩展和 LaunchAgent 仍归安装程序。
 
 server 重启后，Claude Code、Codex 和 OpenCode 的对话只由 Rexume 恢复：[Lua 配置](../dot_config/rex/init.lua)关掉了 Rex 对它们的内置恢复规则，所以 Rexume 的 daemon 没有运行时，或者 OpenCode 没有它的插件时，这类 pane 恢复成一个 shell。重新打开 Rex 的 claude 规则，还需要 `claude` launcher 把解析出的路由写进原生参数，因为 launcher 会消耗路由参数，而 Rex 只重放记录下来的参数，Rex 重新运行时会用保存的模式。
 
