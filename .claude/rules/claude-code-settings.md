@@ -122,6 +122,7 @@ auto-dream 按用户的决定在不开遥测的情况下打开。`claude` launch
 - 显式保留 `CLAUDE_CODE_ENABLE_CFC=0`：不设置时，客户端会退回 `~/.claude.json` 里的 `claudeInChromeDefaultEnabled`。它不管 `chrome-agent` 和 `chrome-user` MCP 工具。
 - `CLAUDE_CODE_DISABLE_CRON=1` 去掉 `/loop` 和 Cron 工具，但 `ScheduleWakeup` 仍然会注册，所以要 deny 它。只有带这个开关的新 session 和恢复的 session 都没有任何方式创建、保留或运行定时唤醒时，才删掉这个 deny。
 - `disableBundledSkills=true` 让仓库管理的 skill 注册表保持权威。`disableWorkflows` 不设置，因为 `ultracode` 依赖动态 workflow。
+- `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1` 让 `owner/repo` 形式的 plugin 和 marketplace 来源直接用 HTTPS clone，不先试 SSH；`Host github.com` 条目把 SSH 交给 YubiKey，不设置时后台更新 marketplace 会弹出 PIN 提示，几秒后又放弃。
 - `preallow@entwining-claude-marketplace` 是用户自己的插件，它读什么写在它的 README 里。`pluginConfigs` 不声明，让它每台机器的 `model` 和 `effort` 在 apply 后保留。
 - 保留 `leftArrowOpensAgents: false`，防止误把 Rexume worker 转到后台。Rexume 把一个任务绑定到一个对话，用 `←` 转到后台会让对话换一个新的 session ID 继续，任务就不再收集它的 turn，而 `task send` 仍然发给原来那个。这个设置只关掉前台的 `←` 快捷键；`claude agents` 和 `/bg` 仍然能用。等把已注册的 worker 转到后台后仍能收集 turn、送达请求时，再打开这个快捷键。
 - `crossSessionInbound: "accept"` 是用户的决定。不设置时，发送方的权限模式类别和接收方不同时，Claude Code 会扣住这条 peer 消息等待批准；没有声明类别的消息，比如 Rexume 发的，在接收方跳过权限提示时也会被扣住。Rexume 的插件覆盖不到用户停止一个 turn 之后的那段时间，所以 bypass 模式的 worker 会在那里等用户。在这台机器上这个扣留保护不了多少，因为任何能运行 Bash 的 session 都已经能通过 Rex socket 在 sandbox 外执行命令；如果那个 socket 离开 `allowUnixSockets`，重新考虑。
