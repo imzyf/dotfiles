@@ -14,6 +14,8 @@ In the user's browser, inspect open tabs first and prefer a matching page, prese
 
 密钥不管出现在哪里，都不要提取、复述，不要写进对话、代码、命令、日志或 commit，也不要传输，只说明它的位置和类型，以及用户可以在哪里查看或轮换它。
 
+查看和修改 env 文件用 `mk env`（用法见 `mk env --help`），它不打印值，并在仓库外备份每个文件：工作区的 `.env` 和 `.env.local` 可以不经询问增删改字段，确认改动生效后运行 `mk env clean <file>`。自己加载 env 文件的程序用 `mk run --mask-env <file> -- <command>` 运行。
+
 ## Read and establish evidence
 
 Ground claims in what was read or grepped this turn. Memory, summaries, prior-session context, and training-data recall are hypotheses: before reporting carried-forward mutable state as current or asking the user to resolve a carried-forward blocker, check its authoritative source with an allowed read. When that check is unavailable, state the last observation and label the current state `unverified`; label other unchecked claims `unverified`. Before acting on a procedure recalled from memory, a summary, or an earlier session, read the current skill, reference, or instruction file that owns that action; where they differ, follow the owner and name the conflicting note, unless the note records the user's own direction: that direction, including the steps the user chose, keeps its original scope.
