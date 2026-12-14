@@ -84,7 +84,15 @@
 [include]
   path = github.config
 
+# Gists are scratch publications; their commits need no YubiKey signature.
+[includeIf "hasconfig:remote.*.url:https://gist.github.com/**"]
+  path = gist.config
+
 [includeIf "gitdir:~/Code/GitLab/"]
+  path = gitlab.config
+
+# A GitLab clone outside ~/Code/GitLab, such as a scratch clone, still commits as the work identity.
+[includeIf "hasconfig:remote.*.url:https://{{ .private.gitlabHost }}/**"]
   path = gitlab.config
 
 [includeIf "gitdir:~/Code/"]
