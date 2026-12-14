@@ -65,6 +65,7 @@ auto-dream 按用户的决定在不开遥测的情况下打开。`claude` launch
 
 - `autoMode.environment` 只写全机器适用的信任事实：Maskey 凭据库和它的正当用途，这样提到凭据不会被当成探查；以及非公开范围，这样在范围内传递任务材料不会被当成外传。分类器默认只信任当前仓库和它的 remote，所以范围条目重述范围的判定条件，不列具体账号或服务。`$defaults` 放在第一位，让内置条目保留，并用 `**Slot**: value` 的格式；自定义 slot 和同名的内置 slot 并列。
 - `autoMode` 不声明 `allow` 条目；分类器会拒绝的用户任务步骤由 `preallow@entwining-claude-marketplace` 处理，因为它读用户的原话，allow 条目做不到。在回放里，针对本地 Git 操作和用户要求的 merge 的 allow 条目都只消除了这类拒绝的一部分，重述授权标准的条目让拒绝两个方向都有变化，放行率没有提高。只有 preallow 交给分类器的某种拒绝才加条目，并且要有加载全局指令的回放，证明没有这个条目时分类器拒绝、有了就放行。
+- `claude` launcher 按用户的决定在两种模式下都导出 `CLAUDE_CODE_DISABLE_DANGEROUS_RM_TIMEOUT=1`，因为 Claude Code 忽略设置 `env` 里的这个变量。没有它时，auto 模式会把目标无法提前解析的删除（例如 `rm -rf "$(…)"`）放进一个限时提示，无人值守时直接拒绝，分类器和 preallow 都看不到这个提示。更窄的 `CLAUDE_CODE_DISABLE_*_RM_PROMPT` 变量各自只覆盖一种命令形式。
 - 安装引导有两个开关。`skillOverrides` 里的 `auto-mode-setup: off` 会关掉 `/auto-mode-setup` 命令和它的提示，但只在加载用户设置的 session 里有效；[`claude.json`](../../.chezmoitemplates/claude/claude.json) 里的 `autoModeEnvSetup.dismissed` 在每个 session 里都压住这个提示，包括用 `--setting-sources project,local` 启动的评估运行。
 
 ## Sandbox
