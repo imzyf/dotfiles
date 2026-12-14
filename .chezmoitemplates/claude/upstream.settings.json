@@ -73,6 +73,9 @@
       "RemoteTrigger",
       "ReportFindings",
       "ScheduleWakeup"
+    ],
+    "additionalDirectories": [
+      "~/Code/.mbx/targets"
     ]
   },
   "sandbox": {
@@ -85,6 +88,7 @@
       "git:*",
       "pgrep:*",
       "ps:*",
+      "slackcli auth login-auto:*",
       "snow:*",
       "surge-cli:*"
     ],
@@ -195,6 +199,15 @@
           {
             "type": "command",
             "command": "rexume report claude",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'rex __internal prompt-submit --agent claude 2>/dev/null || true'",
             "timeout": 5
           }
         ]
