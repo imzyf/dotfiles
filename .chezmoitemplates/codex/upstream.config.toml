@@ -58,10 +58,18 @@ enabled = false
 [features]
 # Start compaction early to reduce foreground waiting; foreground compaction can still wait, and completed usage is charged even if the result is discarded.
 async_compaction = true
+bedrock_setup_wizard = false
 # Remove once Codex runs hooks and tool commands with the attached client's environment: https://github.com/openai/codex/issues/48500
 daemon_auto_start = false
+gateway_setup_wizard = false
+gcp_setup_wizard = false
+in_app_dictation = false
+in_app_voice = false
 memories = true
 network_proxy = true
+pets = false
+pets_creation = false
+plugin_sharing = false
 prevent_idle_sleep = true
 
 [features.code_mode]
@@ -77,10 +85,9 @@ extract_model = "gpt-6.2-sol"
 hide_rate_limit_model_nudge = true
 
 [permissions.development.filesystem]
-# Sandboxed commands write where Claude Code's and Pi's do. Codex write entries
-# also take only exact paths or a trailing `/**`, so the shared list's
-# /private/tmp globs are covered by :slash_tmp instead. A write outside these
-# needs an approved escalation, which grants root write.
+# Codex write entries take only exact paths or a trailing `/**`, so :slash_tmp
+# covers the shared list's /private/tmp globs. A write outside these needs an
+# approved escalation, which grants root write.
 ":root" = "read"
 ":slash_tmp" = "write"
 ":tmpdir" = "write"
@@ -98,8 +105,6 @@ hide_rate_limit_model_nudge = true
 
 [permissions.development.filesystem.":workspace_roots"]
 "." = "write"
-".env" = "read"
-".env.local" = "read"
 # Git run later outside the sandbox executes these hooks and honors settings
 # such as core.fsmonitor.
 ".git/config" = "read"
@@ -136,7 +141,7 @@ SNOWFLAKE_AUTH_FORCE_SERVER = "true"
 # Tools such as tsx and mbx bind randomly named sockets under TMPDIR. The system
 # temp directory also holds other apps' sockets (VS Code's Git askpass, Chrome),
 # so it cannot be opened to sandboxed commands; this directory and its socket
-# entry give commands their own.
+# entry give commands their own. mcp/allowed-directories.json lists it too.
 TMPDIR = "{{ .chezmoi.homeDir }}/.cache/codex-tmp"
 
 [tui]
@@ -162,38 +167,13 @@ command = "/Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node_repl"
 args = []
 startup_timeout_sec = 120
 
-# Sites
-[apps.connector_20205bf7d4e99a89d7154bb849718324]
+[apps._default]
 enabled = false
 
-[apps.connector_openai_codex_document_control]
+# Linear
+[apps.asdk_app_69a089a326dc8191b32a3f2553f5be2c]
 enabled = true
 
-[apps.connector_openai_chatgpt_pets]
-enabled = false
-
-[apps.connector_openai_default_templates]
-enabled = false
-
-[apps.connector_openai_defense_factory]
-enabled = false
-
-[apps.connector_openai_hotline]
-enabled = false
-
-[apps.connector_openai_pages]
-enabled = false
-
-[apps.connector_openai_plugin_management]
-enabled = false
-
-[apps.connector_openai_safety_settings]
-enabled = false
-
-[apps.connector_openai_write_like_me]
-enabled = false
-
-# Desktop reinstalls missing primary-runtime plugins as enabled, so keep their disabled entries.
 [plugins._default]
 enabled = false
 
@@ -222,14 +202,8 @@ enabled = true
 [plugins."pdf@openai-primary-runtime"]
 enabled = true
 
-[plugins."presentations@openai-primary-runtime"]
-enabled = false
-
 [plugins."spreadsheets@openai-primary-runtime"]
 enabled = true
-
-[plugins."template-creator@openai-primary-runtime"]
-enabled = false
 
 [plugins."visualize@openai-curated-remote"]
 enabled = true

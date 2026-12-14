@@ -1,10 +1,10 @@
-If authentication fails or the workspace is unclear, check the workspace and `Public API access` in `ntn doctor`. Page reads work without Workers access. When you control the browser, run `ntn login --no-browser`, confirm the matching code in the intended workspace, then run the printed poll command. For interactive sign-in use `ntn login`.
+If authentication fails or the workspace is unclear, check the workspace and `Public API access` in `ntn doctor`. Page reads work without Workers access. When you control the browser, run `ntn login --no-browser`, confirm the matching code in the intended workspace, then run the printed poll command outside the command sandbox, because it saves the token to the macOS Keychain; a poll that fails to save still uses up the login, so start again from `ntn login --no-browser`. For interactive sign-in use `ntn login`.
 
 A supplied page link gives you the page ID for `ntn pages get`. Otherwise search by title. The search endpoint does not index page bodies.
 
 For a remembered topic or passage, try likely title words and synonyms in the languages used for titles. Shortlist distinct pages by title before fetching Markdown. For a single document, stop when its contents support the answer and cite the passage. A miss covers only the pages checked.
 
-The search example lists candidate titles. For row fields or the containing document, select the requested `.properties` or `.parent.data_source_id` inside the same `map`.
+For row fields or the containing document, select the requested `.properties` or `.parent.data_source_id` inside the search example's `map`.
 
 ```sh
 ntn api v1/search "query=$title" 'filter:={"property":"object","value":"page"}' | jq -c '.results |= map({id,url,title:([.properties[]? | select(.type=="title") | .title[].plain_text] | join(""))})'

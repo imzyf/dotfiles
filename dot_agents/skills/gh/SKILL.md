@@ -8,7 +8,7 @@ allowed-tools:
   - Read
 ---
 
-Use `gh` for GitHub reads and writes. The rules below cover what `gh` does that its help does not make obvious.
+Use `gh` for GitHub reads and writes.
 
 ## Before a call
 
@@ -17,8 +17,6 @@ Do not run `gh auth status` unless a `gh` command fails with an auth or host err
 Check an unfamiliar flag in that subcommand's help filtered to the flag, such as `gh pr merge --help | rg -- --match-head-commit`; whole help pages are large. `gh <command> --json` with no field list prints the fields that command accepts, so use it instead of guessing a field name.
 
 For a workflow or behavior neither this skill nor the relevant subcommand's filtered help covers, `gh repo read-file skills/gh/SKILL.md -R cli/cli --ref v<version>`, with the version number `gh --version` prints, returns GitHub CLI's own guide for the installed release. Use it as a syntax and capability reference; this skill governs conflicts, and the guide grants no authorization for writes. Installed command help takes precedence over the guide on CLI behavior. If that read fails, use command help instead.
-
-These calls fail in ways that recur:
 
 - `gh search issues` and `gh search prs` accept only `--state open|closed`; omit `--state` for both. Scope a search with `--repo owner/name` and pass each other qualifier as its own word. `gh` quotes a qualifier's value through the end of its argument and escapes quotes inside it: `'repo:cli/cli GH_HOST'` and `'repo:"cli/cli"'` become invalid queries, and `'GH_HOST in:title repo:cli/cli'` silently searches all of GitHub as `in:"title repo:cli/cli"`.
 - `gh issue view`, `gh pr view`, and `gh discussion view` reject `--comments` together with `--json`.
@@ -48,6 +46,7 @@ Answer from the complete relevant set. Save context by selecting fields and filt
 
 - Diff: list changed paths with `gh api 'repos/OWNER/REPO/pulls/N/files' --paginate --jq '.[].filename'`, then read the patch with `gh pr diff --exclude` for lockfiles, generated, and vendored paths. Past 300 changed files `gh pr diff` fails with HTTP 406, even with `--name-only`; read each file's `.patch` from that API instead. The API lists at most 3000 files and omits `patch` for large file diffs, so compare its count with `gh pr view N --json changedFiles` and read any file it lacks from a local diff of the PR's base and head commits.
 - CI: `gh run view <run-id> --json jobs` for job and step states, then `--log-failed` for the failed steps' logs. That log holds every failed step's complete output, hundreds of KB when a matrix fails together, so save it in the task's temporary directory and search it for `##[error]`, the lines Actions annotated as failures, before broader markers such as `FAIL` that can match every package in a failed build; read the lines around each hit, and treat a full `--log` the same way. Both refuse while any job in the run is still running, even for a job that already failed; read that job's log with `gh api --allow-escape-sequences 'repos/OWNER/REPO/actions/jobs/JOB/logs'`. For a PR, `gh pr checks N --json name,bucket,link` lists every check; a `link` outside `/actions/runs/` belongs to an external CI whose logs `gh` cannot read.
+- Wait for a PR's checks with one `gh pr checks <PR URL> --watch --fail-fast` run, in the background in Claude Code, and act on its exit status: 0 passed, 1 failed, or, with `no checks reported` right after a push, not started yet. Do not pipe it into another command, which loses that status, poll with `sleep`, or pick a run with `gh run list --limit 1`, which can belong to another commit.
 - Repeated questions over the same data: fetch once into the task's temporary directory and query that file instead of calling the API again.
 
 ## Pull Requests
@@ -70,7 +69,7 @@ Before the first `gh skill` command for preview, install, or update, load and fo
 
 GitHub writes include issue and PR creation, PR edits, comments, labels, closes, merges, releases, workflow dispatches, skill installs, and skill updates. Run them when Authority authorizes them; in a context without the shared rules, run a write only when the request plainly covers it and its effects are still undoable and no one else can see its result, or when the user's own direction or supplied text clears the effect it would otherwise stop for.
 
-For `gh pr merge`, a merge that relies on a review or earlier inspection needs that inspection's recorded URL and `headRefOid`; stop if either is missing. Immediately before the write, refresh the PR, stop if its URL or `headRefOid` differs from the record, and pass the compared OID with `--match-head-commit`. Refetch afterwards and verify the same head OID and the resulting merge state.
+For `gh pr merge`, a merge that relies on a review or earlier inspection needs that inspection's recorded URL and `headRefOid`; stop if either is missing. Immediately before the write, refresh the PR, stop if its URL or `headRefOid` differs from the record, and pass the compared OID with `--match-head-commit`. With `--auto`, GitHub compares that OID only when auto-merge is enabled and later merges whatever head passes the checks, so unless the user asked for auto-merge, wait for the checks and merge without it. When the base requires up-to-date branches, a pull request whose `mergeStateStatus` is `BEHIND` cannot merge, and auto-merge never updates the branch itself: run `gh pr update-branch --rebase`, or rebase and push, record the new head once the PR's diff shows no change from the reviewed one, and wait for the checks again. Refetch afterwards and verify the same head OID and the resulting merge state.
 
 GitHub renders every single newline in issue, PR, and comment bodies as a line break, so keep each paragraph on one line, and put an `@name` that should not notify anyone in backticks.
 

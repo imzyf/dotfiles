@@ -8,7 +8,7 @@ allowed-tools:
   - Read
 ---
 
-Use `glab` for GitLab reads and writes. The rules below cover what `glab` does that its help does not make obvious.
+Use `glab` for GitLab reads and writes.
 
 ## Before a call
 
@@ -19,8 +19,6 @@ Do not run `glab auth status` unless a `glab` command fails with an auth or host
 Check an unfamiliar flag in that subcommand's help filtered to the flag, such as `glab mr merge --help | rg -- --sha`; whole help pages are large.
 
 For a workflow or behavior neither this skill nor the relevant subcommand's filtered help covers, `glab skills get glab` prints the guide bundled with the installed CLI. Use it as a syntax and capability reference; this skill governs conflicts, and the guide grants no authorization for pushes or other writes. Installed command help takes precedence over the guide on CLI behavior. If `glab skills get glab` fails, use command help instead.
-
-These calls fail in ways that recur:
 
 - `glab api` has no `--jq`, and on an HTTP error it prints the error body to stdout and exits non-zero, so start the same shell command with `set -o pipefail;` before piping it into `jq`; otherwise the pipeline takes `jq`'s exit status and the error can come out as `null` with exit 0. Keep `2>&1` out of that pipe, because glab's stderr then reaches `jq` as unparseable input, and do not cut the stream short with `head`: closing the pipe early kills glab with SIGPIPE, and pipefail reports the correct output as exit 141. Save the output to a file first when you need only part of it. Other commands print JSON with `-F json`, not `--json`, and accept `--jq` only together with `-F json`, and only where their help lists `-F --output`.
 - Quote every `glab api` path that contains `?`, `[`, or `*`; zsh otherwise aborts with `no matches found`.
@@ -37,7 +35,8 @@ Answer from the complete relevant set. Save context by selecting fields and filt
 
 - Facts and lists: one call with `-F json --jq`, or `glab api` piped into `jq`.
 - A file in a repository: `glab api 'projects/:fullpath/repository/files/:path/raw?ref=<ref>' --placeholder path=<file-path>` returns the file text.
-- Discussion: `glab mr view --comments` hides system activity unless `--system-logs` is passed. Read a whole MR conversation through the `discussions` API with `--paginate`: it keeps each thread with its notes' `resolvable`, `resolved`, and diff `position`, while the `notes` endpoint flattens threads. Read every human note, count skipped system notes, and when the conversation is too large for one read, save it once and read it in order in chunks, reporting how many notes were read. For open review feedback only:
+- MRs by text, such as a ticket key or feature name: `glab api -X GET search -f scope=merge_requests -f 'search=<text>' --paginate --output ndjson`, or `groups/<id>/search` or `projects/:fullpath/search` when you know where to look. It ranks word matches and also returns MRs whose comments match, so check where each hit matched before treating a mention as the implementation. The MR list's `search` filter matches substrings and is fast inside one project or group, but parallel `merge_requests?scope=all&search=` requests across the instance have timed out and slowed the host for everyone; search one item at a time, because the search API is rate-limited per user.
+- Discussion: `glab mr view --comments` hides system activity unless `--system-logs` is passed. Read a whole MR conversation through the `discussions` API with `--paginate`: it keeps each thread with its notes' `resolvable`, `resolved`, and diff `position`, while the `notes` endpoint flattens threads. Read every human note, count skipped system notes, and when the conversation is too large for one read, save it once and read it in order in chunks, reporting how many notes were read. Notes carry no emoji reactions; when an acknowledgement matters, read `projects/:fullpath/merge_requests/<iid>/notes/<note_id>/award_emoji` with `--paginate` for the notes in question. For open review feedback only:
 
   ```bash
   set -o pipefail; glab api projects/:fullpath/merge_requests/<iid>/discussions --paginate --output ndjson | jq -c '
@@ -48,13 +47,7 @@ Answer from the complete relevant set. Save context by selecting fields and filt
 
 - Diff: list changed paths first with `set -o pipefail; glab api 'projects/:id/merge_requests/<iid>/diffs' --paginate --output ndjson | jq -c '{new_path, generated_file, collapsed, too_large}'`, then read `glab mr diff --raw` without lockfiles, generated, and vendored files. Both endpoints return limited results for an MR past GitLab's diff limits; read a path marked `collapsed` or `too_large` from local Git at the MR's `diff_refs`.
 - CI: `glab ci get --merge-request <iid> --status failed --with-job-details -F json` names the failed jobs of the MR's head pipeline, looked up in the target project. When `head_pipeline.project_id` from `glab mr view <iid> -F json` names another project, as for a fork MR whose pipeline ran in the fork, `ci get` gets 404: query that project's pipeline, jobs, and traces. It lists runner jobs only: when the pipeline failed and no listed job without `allow_failure` did, read `projects/:id/pipelines/<id>/bridges` and repeat on each failed `downstream_pipeline.id`. Read a finished job's log with `glab api projects/:fullpath/jobs/<job-id>/trace`, with the numeric project ID in place of `:fullpath` for a pipeline in another project, and search it for the error rather than reading it whole.
-- Wait for an MR's head pipeline until none of its runner jobs is queued or running, not until the pipeline's own `status` leaves `running`: a required external commit status that waits for a person, such as an approval or a review of changed output, keeps the pipeline `running` after every runner job is done, so a loop on the pipeline status never returns. Run the wait in the pipeline's project; it leaves out `created` because jobs behind a blocking manual job stay `created` until a person starts that job:
-
-  ```bash
-  set -o pipefail; while :; do n=$(glab api 'projects/:id/pipelines/<pipeline-id>/jobs?per_page=100' --paginate --output ndjson | jq -s '[.[] | select(.status | test("^(pending|running|preparing|waiting_for_resource|canceling)$"))] | length') || { echo 'jobs query failed'; break; }; [ "$n" -eq 0 ] && { echo 'no runner job queued or running'; break; }; sleep 60; done
-  ```
-
-  Then, and before telling the user a pipeline is still running, read its `status`, its jobs, its bridges, and, with `--paginate`, its commit statuses at `projects/:id/repository/commits/<pipeline sha>/statuses?pipeline_id=<pipeline-id>`, where the SHA is the pipeline's own `sha`, which differs from the MR head for a merged results pipeline. When a required manual job, a remaining required status, or its linked report calls for a person, tell the user which check is waiting and what to do; when only automatic work remains, wait again.
+- Wait for an MR's pipeline with one run of `scripts/ci-wait <MR URL>` from this skill's directory, in the background in Claude Code, instead of a polling loop: the pipeline stays `running` while an external commit status waits for a person. It exits 0 when the pipeline passed, 1 when it failed, 2 when a blocking manual job or a pending external status waits for a person, which you tell the user about with the description and link it prints, and 124 after `--timeout` (default 45m).
 - Repeated questions over the same data: fetch once into the task's temporary directory and query that file instead of calling the API again.
 
 ## Merge Requests

@@ -2,4 +2,8 @@
 {{- /* 本地不启用 superlogical MCP server。上游已经没有这个 server 时报错。 */ -}}
 {{- if not (hasKey (dig "mcp_servers" dict $config) "superlogical") }}{{ fail "codex/upstream.config.toml no longer has the superlogical MCP server; update the override in codex/config.toml" }}{{ end -}}
 {{- $_ := unset $config.mcp_servers "superlogical" -}}
+{{- /* 本地不用 Linear：去掉上游唯一启用的 app，让所有 app 跟随 apps._default 关闭。上游已经不启用这个 app 时报错。 */ -}}
+{{- $linear := "asdk_app_69a089a326dc8191b32a3f2553f5be2c" -}}
+{{- if not (hasKey (dig "apps" dict $config) $linear) }}{{ fail "codex/upstream.config.toml no longer enables the Linear app; update the override in codex/config.toml" }}{{ end -}}
+{{- $_ = unset $config.apps $linear -}}
 {{ toToml $config }}
