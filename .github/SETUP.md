@@ -6,7 +6,7 @@
 
 ## 借用和改造
 
-要借用某个 skill，比如 [Git commit 的 skill](../dot_agents/skills/commit/)，把它的目录复制到你的 agent 的 skills 目录。
+要借用某个 skill，比如 [Git commit 的 skill](../dot_agents/skills/commit/)，把它的目录复制到你的 agent 的 skills 目录。目录里的文件保留 chezmoi 的源文件名，所以 bundled 脚本要去掉 `executable_` 前缀并加上执行权限，比如 glab skill 的 `scripts/executable_ci-wait`。
 
 要用完整配置，先 fork 本仓库，在 apply 之前改造 `.chezmoi.toml.tmpl`、`Brewfile` 和 `.chezmoiscripts/`。本仓库以 [liby/dotfiles](https://github.com/liby/dotfiles) 为基础，很多文件是在上游副本上叠加修改的覆盖层，每个文件的处理方式见 [`rules.conf`](upstream-sync/rules.conf)；用不到本仓库的修改时，直接 fork 上游更简单。
 
