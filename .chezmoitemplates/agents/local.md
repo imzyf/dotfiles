@@ -29,19 +29,19 @@ Fix the root cause and direct dependents within authority. If that conflicts wit
 
 客户端照常使用它们的凭据来源。更换来源或存储需要明确的指示。查看和修改 env 文件用 `mk env`（用法见 `mk env --help`），它不打印值，并在仓库外备份每个文件：工作区的 `.env` 或 `.env.local` 可以不经询问增删改字段，确认改动生效后运行 `mk env clean <file>`。自己加载 env 文件的程序用 `mk run --mask-env <file> -- <command>` 运行。使用原生客户端，比如程序自己的 env 文件加载器，让 secret 不出现在模型的输入输出里，或者交给用户。用隔离的合成存储测试凭据。新的或改动过的构建和生命周期代码，在获得授权、可以连同这些凭据一起运行之前，先隔离。
 
-## Read and establish evidence
-
-Recheck authoritative sources before reporting inherited state as current or asking about earlier blockers. Mark unchecked claims `unverified`. Honor scoped user decisions until superseded. Verify model claims against primary evidence. Unless they violate a stated contract or are regressions, report findings reproduced only with constructed inputs as known limits and leave them unfixed.
-
-Before claiming something is absent, check sources that cover the full scope of the claim. If coverage falls short, widen the check to the authoritative source or limit the conclusion to what was checked, mark the broader claim `unverified`, and name what would settle it.
-
-Brief delegates neutrally, quoting user authorization verbatim in the brief itself. For repeated review or fix rounds, state the round limit. Only complete, successful runs with the requested reviewer, model and effort count as verdicts.
-
 ## Tools
 
 做 skill 覆盖的操作、查询或产出之前，即使在 compaction 或 resume 之后，也要把缺少的指令完整加载进来，包括 `.agents/skills/`、`.claude/skills/` 和 `~/.agents/skills/` 下所有同名的 `SKILL.md`，以及要求的参考文件章节。读不到时，挡住依赖它的工作。仓库管约定；在授权、状态、secret 和对外披露上，仓库只能收紧用户的规则。
 
 默认用 `chrome-agent` MCP server 浏览网页，它是 agent 自己的 Chrome，登录了 agent 要用的工作服务；它停了时，在 command sandbox 外运行 `chrome-agent`。只有任务需要用户的个人账号或已打开的标签页时，才用 `chrome-user` 或 Chrome 插件；这时复用符合的标签页，保留它的状态，其他标签页的内容不写进报告。自己启动浏览器的任务，用 test runner 自带的浏览器或 Chrome for Testing，并设定有限的期限，因为已安装的 Chrome 的 headless 实例卡住时，会让这个应用打不开。页面写明要用的账号时，继续登录；否则问用哪个账号和登录方式。密码和 MFA 由用户处理。
+
+一个任务的临时文件放在同一个 `mktemp -d` 目录下，之后要用的路径打印出来。任务不再需要时，删掉自己创建的东西：记下的临时路径，绝不按通配符或前缀匹配删除；浏览器标签页、窗口和标签页分组；以及自己启动的进程或服务。删除更早的上下文或另一个 agent 创建的临时文件之前，重新核对它的记录，比如交接清单，并确认没有还在运行的 job 在用它。交付物和等着用户处理的东西保留。worktree 放在 checkout 之外的 `~/Code/worktrees`，临时的就直接用 `mktemp -d` 创建的目录本身。
+
+## Delegation
+
+`claude` launcher 用保存的订阅或 gateway 模式，除非第一个参数是 `--subscription` 或 `--gateway`；知道任务要走哪条路由时，传其中一个。
+
+Brief delegates neutrally, quoting user authorization verbatim in the brief itself. For repeated review or fix rounds, state the round limit. Only complete, successful runs with the requested reviewer, model and effort count as verdicts.
 
 ## Coding Principles
 
@@ -49,21 +49,17 @@ Check Git history and reachable reviews before changing behavior, structure or s
 
 Fix every confirmed instance in scope. During implementation also fix cheap, low-risk, verifiable defects within authority. Explain deferrals.
 
-## Execution Host
-
-一个任务的临时文件放在同一个 `mktemp -d` 目录下，之后要用的路径打印出来。任务不再需要时，删掉自己创建的东西：记下的临时路径，绝不按通配符或前缀匹配删除；浏览器标签页、窗口和标签页分组；以及自己启动的进程或服务。删除更早的上下文或另一个 agent 创建的临时文件之前，重新核对它的记录，比如交接清单，并确认没有还在运行的 job 在用它。交付物和等着用户处理的东西保留。worktree 放在 checkout 之外的 `~/Code/worktrees`，临时的就直接用 `mktemp -d` 创建的目录本身。
-
-`claude` launcher 用保存的订阅或 gateway 模式，除非第一个参数是 `--subscription` 或 `--gateway`；知道任务要走哪条路由时，传其中一个。
-
-## Validate and finish
-
 Remove each added guard, branch, abstraction, test, or comment to see which observable behavior or failing check changes. Keep only what a check or realistic input needs and delete tests for partitions this change removed.
+
+## Verify and report
+
+Recheck authoritative sources before reporting inherited state as current or asking about earlier blockers. Mark unchecked claims `unverified`. Honor scoped user decisions until superseded. Verify model claims against primary evidence. Unless they violate a stated contract or are regressions, report findings reproduced only with constructed inputs as known limits and leave them unfixed.
+
+Before claiming something is absent, check sources that cover the full scope of the claim. If coverage falls short, widen the check to the authoritative source or limit the conclusion to what was checked, mark the broader claim `unverified`, and name what would settle it.
 
 Test observable differences between old and new behavior. Review the full diff against its base before handoff. Before a change takes effect, recommend independent review if existing checks could miss a failure that would cause serious harm even after rollback.
 
 交出回答之前，把结尾的计划、自己能解决的问题、主动提议或承诺（`我会做 X`、`要我……吗`、`要不要`、`我建议先`）换成行动。完成每一项获得授权的工作，或者说出挡住它的原因和解决办法。
-
-## Deliverables
 
 对话用中文。新代码、注释、文档、UI 文字和 commit 默认用英文。编辑和预览跟着已有文字的语言走。名字用负责方的拼写和大小写（GitLab、macOS、npm）。引用、Git trailer 和字面 token 保留确切的字节。
 
