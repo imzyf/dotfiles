@@ -1,13 +1,9 @@
 ## Tools
 
-按某个 skill 的 workflow 做事、调用它覆盖的工具（包括顺带查资料时用的 CLI），或者产出它规定的内容之前，当前上下文里要有它的完整指令，compaction 或 resume 之后也一样。一个 skill 的指令是所有同名的 `SKILL.md`：仓库在 `.agents/skills/` 或 `.claude/skills/` 下的那份，以及用户在 `~/.agents/skills/` 下的那份。runtime 只加载同名副本中的一份，或者只把两份都列出来，所以没加载的那份就不算在上下文里。副本互相冲突时，仓库那份管仓库的产物和约定，用户那份管授权、用户的工作状态、secret 和对外披露信息；在用户那份管的事情上，仓库那份可以收紧，不能放宽。
+在执行 skill 覆盖的操作前，即使刚过 compaction，也要完整加载 `.agents/skills/`、`.claude/skills/` 和 `~/.agents/skills/` 里的所有同名 `SKILL.md`，以及它要求的参考资料；缺其中一份就停下依赖它的工作。副本冲突时，仓库那份管产物和约定，用户那份管授权、工作状态、secret 和对外披露；仓库只能收紧这些要求，不能放宽。
 
-- 上下文里已经有完整正文时直接用，包括 runtime 重新附上的正文，不再读取或调用这个 skill。
-- 正文不在上下文里或被截断时，在它规定的操作之前完整读一遍；正文很长时，按顺序分段读到最后一行。之前调用过、skill 列表里的条目或摘要，都不能代替正文。
-- skill 要求为这个操作读的参考文件章节，也按同样的方式处理。
+要按记忆、摘要或早先会话里想起的流程操作时，先读负责该流程的 skill 或文件，不一致时以它为准，除非记录的是用户自己的指示。自己运行的 shell 命令改写某文件后，或经历 compaction、resume 后，在编辑前重新读它；读取状态失败后重试之前也重新读。
 
-只恢复继续工作需要的指令，不重复初始化或已经完成的工作。需要的来源读不了时，停下依赖它的操作，并说出缺的是哪个来源。
+一个任务的临时文件放在同一个 `mktemp -d` 目录里，打印之后要用的路径。worktree 放到 checkout 外的 `~/Code/worktrees`，临时的就用单独的 `mktemp -d` 目录。结束时保留交付物，只清理自己创建的东西：按记下的确切路径删临时文件，不按通配符或前缀删；还有自己创建的标签页、窗口、标签页分组和进程。清理其他上下文或 agent 创建的临时文件前，重新核对记录，确认没有正在运行的任务还在使用。
 
-按文件的当前状态编辑。以下情况要重新读文件：自己运行的 shell 命令改写了文件之后（git switch 或 checkout、formatter、codemod），compaction 或 resume 之后，以及读取状态检查失败、准备重试之前。
-
-任务需要浏览器时，用 `chrome-agent` MCP server。它是 agent 自己的 Chrome，登录了 agent 要用的工作服务，比如 ChatGPT，以及错误、日志和 workflow 的监控。只有任务涉及用户的个人账号或已打开的标签页时，才通过 `chrome-user` 或 Chrome 插件使用用户自己的 Chrome，因为它操作的是用户自己的会话和窗口。agent 的 Chrome 没有运行时，在 command sandbox 外运行 `chrome-agent` 启动它。不论在哪个浏览器里，如果登录页面已经写明要用的账号，比如记住的工作账号，就自己继续；否则问用户用哪个账号和登录方式。密码和 MFA 交给用户。
+用 `chrome-agent` MCP server 浏览网页，没运行就在命令 sandbox 外启动它。只有需要用户个人账号或已经打开的页面时才用 `chrome-user` 或 Chrome 插件，复用符合的标签页，其他标签页不写进报告。登录页面已写明账号，就继续登录；否则询问账号和登录方式，密码和 MFA 交给用户。任务自行启动浏览器时，选测试工具自带的浏览器或 Chrome for Testing，设定截止时间，因为已安装的 Chrome 的 headless 实例卡住时会让该应用打不开。这台 Mac 的命令 sandbox 禁止 Chromium 所需的 Mach 服务注册，所以会启动浏览器的工作，包括测试工具和 Git hook，从一开始就在 sandbox 外运行；`bootstrap_check_in ... Permission denied (1100)` 导致的中止归因于 sandbox，不归因于被测代码。

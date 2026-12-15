@@ -129,7 +129,7 @@ Claude Code 设置、sandbox 和集成的决定写在 [`.claude/rules/claude-cod
 
 [`private_models.json.tmpl`](../private_dot_pi/private_agent/private_models.json.tmpl) 和共享模型覆盖里的 `contextWindow` 是本仓库在路由接受范围内的工作预算，默认 400000，让 session 在长上下文质量下降之前压缩。改它时，按 [Pi 的压缩规则](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/compaction.md)让它远大于 `compaction.reserveTokens`，或者给这个模型加一条 `compaction.modelOverrides["provider/modelId"]`。`maxTokens` 取工作窗口、模型厂商文档写明的确切输出上限（没写时用工作窗口）和路由执行的上限三者中最小的一个。gateway 给每个模型固定一个上游 provider，而它的 `/models` 目录透传 Vercel 模型级别的条目，其中的上限和描述可能属于别的 provider，所以路由的上限和每个模型的 `cost` 都取 Vercel 按模型列出的 endpoints 里那个固定 provider 的一行，不能只看宣称的上限。`cost` 是那一行的基础定价，换算成每百万 token 的美元价格，那一行没列出的价格写 0；Pi 把缺少的 `cost` 当作 0，footer 就不显示 session 花费，footer 里的总额是按这些价格算出的估计，不是账单。用 `pi --list-models rc-gateway` 检查渲染出的窗口和上限，推理映射另外验证。
 
-[Pi 扩展包](https://github.com/Entwining/pi-extensions)负责它的扩展的测试和发布；[压缩提示](#共享-agent-指令)扩展留在本仓库，因为它渲染共享的提示文本。[`run_onchange_after_install-pi-extensions.sh`](../.chezmoiscripts/run_onchange_after_install-pi-extensions.sh) 在 CLI 安装之后安装这个 Git 包，包的注册交给 Pi，保留其他包和它们的资源过滤。
+[Pi 扩展包](https://github.com/Entwining/pi-extensions)负责它的扩展的测试和发布；[提醒扩展](#共享-agent-指令)留在本仓库，因为它渲染共享的提醒文本。[`run_onchange_after_install-pi-extensions.sh`](../.chezmoiscripts/run_onchange_after_install-pi-extensions.sh) 在 CLI 安装之后安装这个 Git 包，包的注册交给 Pi，保留其他包和它们的资源过滤。
 
 命令 sandbox 让 `bash` 工具和 `!` 命令在 [sandbox 策略](../private_dot_pi/private_agent/extensions/sandbox.json.tmpl)下运行，策略文件不存在时拒绝运行这些命令。策略不允许的工作，例如 apply chezmoi、Homebrew 或 launchd 服务，由 auto review 或用户批准那条命令后运行；print 和 JSON 模式没有对话框，会拒绝这类操作。`!` 命令没有这种批准，要在用 `--no-sandbox` 启动的 session 里运行。[共享清单](#codex-配置)里的命令只有以单条命令和普通字面参数调用时才匹配 sandbox 例外；早于 v0.0.14 的 Pi 扩展会忽略这个字段。从另一个 agent 的 sandbox shell 里启动的 Pi 会拒绝运行命令，因为 Seatbelt 不能嵌套。
 
@@ -209,7 +209,13 @@ Pi 通过 [`~/.pi/agent/AGENTS.md`](../private_dot_pi/private_agent/private_AGEN
 
 要对照这些指令的基线和候选版本时，[`run-trial.ts`](instruction-eval/run-trial.ts) 用给定的文件作为全局指令，运行一次受限的 Claude Code 或 Codex 试验；它没有 Pi 的条目。CLI 独立于本仓库一天升级好几次，升级可能在 model 开始第一轮之前就让启动失败，所以每批试验前先运行它的 `selftest`，不依赖 CI。用例、评分和运行记录来自真实 session，不放进仓库。
 
-运行时适配器在压缩后交付[压缩提示](../.chezmoitemplates/agents/compaction-reminder.md)；它自己不加规则，只在接续处把决定交给负责它们的其他共享章节。Claude Code 运行 [`post-compact-reminder.sh`](../dot_claude/hooks/executable_post-compact-reminder.sh.tmpl)，Codex 运行托管的 [`compaction-reminder`](../dot_codex/managed-hooks/executable_compaction-reminder.tmpl)，两者都是 `compact` 来源的 `SessionStart` hook；Codex 要在 [requirements 脚本](../.chezmoiscripts/run_onchange_after_setup-codex-requirements.sh.tmpl)运行后才会用上这个 hook，而且它的进程在压缩和下一轮之间退出时，[可能丢掉排队的提示](https://github.com/openai/codex/issues/56316)，hook 在 resume 时补不回来。[Pi 的上下文扩展](../private_dot_pi/private_agent/extensions/compaction-reminder.ts.tmpl)把提示放在每次请求上下文里保留的压缩前消息之后、新消息之前。
+[提醒片段](../.chezmoitemplates/agents/reminders/)由每个运行时的一个适配器交付，不经过根模板。[证据提醒](../.chezmoitemplates/agents/reminders/evidence.md)放在用户提示旁：上游在长会话回放中发现，相比启动时交付同一要求，这样更能促使 agent 在报告问题前查证。[压缩提醒](../.chezmoitemplates/agents/reminders/compaction.md)在接续时要求重新核对会话带过来的状态，继续遵守 skill 加载和对话语言要求；这时也补发证据提醒，因为摘要可能丢掉被替换的用户提示旁的副本。本地启动指令仍保留原有证据要求。
+
+Claude Code 的 [`reminders.sh`](../dot_claude/hooks/executable_reminders.sh.tmpl)和 Codex 托管的 [`reminders`](../dot_codex/managed-hooks/executable_reminders.tmpl)在 `UserPromptSubmit` 交付证据提醒，在 `compact` 来源的 `SessionStart` 交付两种提醒。Claude Code 子 agent 不收到 `UserPromptSubmit` 的输出，所以另由 `SubagentStart` 用 JSON `additionalContext` 交付证据提醒；Codex 的 `UserPromptSubmit` 已覆盖子 agent 的任务，其逐轮 hook 也交付 Codex 专用的 Markdown 链接规则。Codex 要先写入新 hook，再运行 [requirements 脚本](../.chezmoiscripts/run_onchange_after_setup-codex-requirements.sh.tmpl)更新系统注册；它的进程在压缩和下一轮之间退出时，[可能丢掉排队的提示](https://github.com/openai/codex/issues/56316)，hook 在 resume 时补不回来。
+
+[Pi 的 `reminders.ts` 扩展](../private_dot_pi/private_agent/extensions/reminders.ts.tmpl)在每条用户消息后插入证据提醒，在压缩后保留下来的旧消息之后、新消息之前插入两种提醒。它只修改每次请求的上下文，不写会话记录；两次压缩之间，提醒在已有消息中的位置不变，旧请求仍可用作新请求的缓存前缀。
+
+改用新适配器后，chezmoi 不会自动删掉已退役的 `~/.claude/hooks/post-compact-reminder.sh`、`~/.codex/managed-hooks/compaction-reminder`、`~/.codex/managed-hooks/contextual-markdown-links` 和 `~/.pi/agent/extensions/compaction-reminder.ts`。等新注册生效后清理这些文件；Pi 的旧扩展还在时会重复交付压缩提醒。
 
 ## Snowflake CLI
 
