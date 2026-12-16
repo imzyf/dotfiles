@@ -37,7 +37,7 @@ Brewfile 安装脚本运行 [`brew bundle --no-upgrade`](https://docs.brew.sh/Ma
 
 有自己更新器的 cask 通过 Homebrew 的 [`HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS`](https://docs.brew.sh/Manpage#environment) 排除在 job 之外，这个变量设在 [`dot_homebrew/brew.env`](../dot_homebrew/brew.env) 里，Homebrew 因此使用 cask 自己的 `auto_updates` 声明，本仓库不另外维护一份列表。这个文件放在 `~/.homebrew/brew.env` 时，不要设置 `XDG_CONFIG_HOME`；job 里也不要加 `--greedy`。不带 `auto_updates` 的 cask，例如 `codex`，仍由 job 升级。
 
-一个 `run_onchange` 安装脚本先安装 proto 声明的工具，再逐个协调 [`.github/dev-tools`](dev-tools/) 里的声明，不删除机器上的其他工具；不要拆分它。那里的 language server 支撑 Claude Code 的 LSP 插件：workspace 提供不了 tsserver 时，`typescript-language-server` 回退到全局的 `typescript`；Rust 插件运行 [`~/.local/bin/rust-analyzer`](../dot_local/bin/executable_rust-analyzer)，它在每个项目里都用 stable 工具链的 rust-analyzer。
+一个 `run_onchange` 安装脚本先安装 proto 声明的工具，再逐个协调 [`.github/dev-tools`](dev-tools/) 里的声明，不删除机器上的其他工具；不要拆分它。Claude Code 的 Rust 插件运行 [`~/.local/bin/rust-analyzer`](../dot_local/bin/executable_rust-analyzer)，它在每个项目里都用 stable 工具链的 rust-analyzer。
 
 每个声明都有发布时间等待期，被攻破的版本在固定下来之前，有时间被报告和撤回。安装脚本拒绝比等待期更新的 npm 和 PyPI 包。[`dot_config/uv/uv.toml`](../dot_config/uv/uv.toml) 用 `exclude-newer` 设置 PyPI 的等待期，安装脚本把同一个值渲染进自己的 `uv tool install` 命令，不依赖 uv 找到部署的文件。安装脚本用 `npm config set` 设置 npm 的等待期，写进 `~/.npmrc`：写在 `.zshenv` 的环境变量会漏掉不继承它的 npm 进程，而 `~/.npmrc` 里有 registry token，源文件不能管理整个文件。这些后台工具没人等着用，所以所有等待期共用一个值就够了。
 
@@ -101,6 +101,8 @@ Desktop 把已注册的偏好存在 `[desktop]` 下，迁移后删除它们的�
 
 `features.daemon_auto_start = false` 让每个 TUI 运行自己内嵌的 app server：共享 daemon 用启动它的那个终端的环境，运行所有连接上的 session 的 hook 和工具命令，所以 [Rex hook](#rex-集成) 会报告错误的 pane 或者不报告，工具命令里的 `REX_*` 指向别的 pane（[openai/codex#48500](https://github.com/openai/codex/issues/48500)）。已经在运行的 daemon，TUI 仍会连上它，停掉它会让连着的 TUI 离线。要停掉它，等它的 session 都不在工作，退出每个连着的 TUI 并记下它打印的 `codex resume <id>`，运行 `codex app-server daemon stop`，再在原来的 pane 里 resume 每个 session。`codex queue` 不需要 daemon，仍能发到忙碌的内嵌 session。
 
+`features.omit_skill_descriptions = false` 把每个 skill 的 description 放回模型看到的 skill 列表。Codex 默认只列名字和路径，模型就看不出什么时候该用哪个 skill，比如 Rexume 要和 Rex 的 skill 一起加载。列表超出预算时，Codex 会缩短所有描述，不给提示。
+
 ### GitLab CLI 配置
 
 [`dot_zshenv`](../dot_zshenv) 把 `GLAB_CONFIG_DIR` 指向 `~/.config/glab-cli`，不用 macOS 默认的 `~/Library/Application Support`，后者保持不可写。`~/.config/glab-cli` 登记在[凭据目录列表](../.chezmoitemplates/sandbox/credential-directories.json)里并标记 `allowWrite`，所以 sandbox 里的命令能写它，agent guard 拒绝 agent 读取它。glab 把登录状态写进这个目录的 `config.yml`，所以 [config modifier](../dot_config/private_glab-cli/modify_private_config.yml) 每次 apply 只设置[模板](../.chezmoitemplates/glab/config.yml)里的顶层偏好，其余内容留给 glab。[glab 设置脚本](../.chezmoiscripts/run_onchange_after_setup-glab.sh.tmpl)用 `glab config set` 从 Maskey 复制私有 GitLab 的 OAuth application ID 和 container registry 域名，只在 glab 从没登录过那个 host 时运行网页登录，并用 `glab auth configure-docker` 把 glab 登记为这些域名的 Docker credential helper。ID 或域名列表改变后，要[重新调度](SETUP.md#重跑安装脚本)这个脚本才会写进 glab；从列表里删掉的域名，Docker 仍保留它的 helper 条目。
@@ -151,7 +153,7 @@ Pi 的 `npmCommand` 对整个 `@earendil-works/*` scope 免除 npm 的[发布时
 
 打开 Rex app 后，在普通的 Rex pane 里、sandbox 外运行一次 [`setup-rex`](../dot_local/bin/executable_setup-rex.tmpl)：它安装 Rex 的 skill，再运行 [Rexume 的安装程序](https://github.com/Entwining/rexume)，安装程序写入 `~/Library/LaunchAgents`，它的 daemon 沿用这个 shell 的 PATH 找到 `codex` 来发通知。`setup-rex` 是覆盖层，去掉了上游找出本地 Rex app 并导入固定主题的那段，Rex 使用默认主题。
 
-[偏好脚本](../.chezmoiscripts/run_onchange_after_setup-rex.sh.tmpl)写入可移植的 Rex 设置，重新打开 app 后生效，server 和它运行的程序保持不动。它也是覆盖层：去掉上游的终端字体、回退字体、pane 密度、不活动 pane 的背景透明度、提示音、Dock 角标、行高和几项复制与选区效果，让它们保持 Rex 的默认值，再写入本机的字号。其中 `Workspace.experiments.*` 是实验功能，需要开启开发者模式。[Lua 配置](../dot_config/rex/init.lua)把按键绑定到 [Rex Plugins](https://github.com/Entwining/rex-plugins) 里的 action，[external](../.chezmoiexternal.toml.tmpl) 把这个仓库 clone 到 `~/.config/rex/rex-plugins`，超过一天后的第一次 apply 时拉取；插件的改动在那个仓库里做，`chezmoi apply -R` 立刻拉取。每次 apply 最后都运行[重新加载脚本](../.chezmoiscripts/run_after_reload-rex-config.sh)，改动不用重启 server 就生效。Remote Control 保持开启，setup 和 agent 的操作才能工作；它不会让访问范围超出 server 本来就能执行的命令。主题和 session 状态归 app。
+[偏好脚本](../.chezmoiscripts/run_onchange_after_setup-rex.sh.tmpl)写入可移植的 Rex 设置，重新打开 app 后生效，server 和它运行的程序保持不动。它也是覆盖层：去掉上游的终端字体、回退字体、pane 密度、新 session 的起始目录、不活动 pane 的背景透明度、提示音、Dock 角标、行高和几项复制与选区效果，让它们保持 Rex 的默认值，再写入本机的字号。其中 `Workspace.experiments.*` 是实验功能，需要开启开发者模式。[Lua 配置](../dot_config/rex/init.lua)把按键绑定到 [Rex Plugins](https://github.com/Entwining/rex-plugins) 里的 action，[external](../.chezmoiexternal.toml.tmpl) 把这个仓库 clone 到 `~/.config/rex/rex-plugins`，超过一天后的第一次 apply 时拉取；插件的改动在那个仓库里做，`chezmoi apply -R` 立刻拉取。每次 apply 最后都运行[重新加载脚本](../.chezmoiscripts/run_after_reload-rex-config.sh)，改动不用重启 server 就生效。Remote Control 保持开启，setup 和 agent 的操作才能工作；它不会让访问范围超出 server 本来就能执行的命令。主题和 session 状态归 app。
 
 `Cmd+W` 和 `Option+Cmd+W` 关闭 pane 或 tab 前，先做[前台进程确认](https://github.com/Entwining/rex-plugins/blob/main/confirm_close.lua)，不向 Rex 报告活动的程序也会被问到。原生的关闭按钮和菜单用 Rex 按活动判断的确认，可能不问就关掉这类程序。action 在按键那台 Mac 的 server 上运行，所以关闭另一台 Mac 上的 pane 时，按的是按键那台 Mac 的配置。
 
