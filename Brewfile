@@ -5,9 +5,8 @@ instance_eval(File.read(upstream_brewfile), upstream_brewfile)
 # so a rename or removal upstream cannot leave a stale exclusion here.
 {
   tap: ["inngest/tap", "resend/cli"],
-  brew: ["resend/cli/resend"],
+  brew: ["mas", "resend/cli/resend"],
   cask: ["inngest", "input-source-pro", "squirrel-app"],
-  mas: ["Bob", "Xnip"],
 }.each do |type, names|
   names.each do |name|
     next if entries.reject! { |entry| entry.type == type && entry.name == name }
@@ -15,6 +14,9 @@ instance_eval(File.read(upstream_brewfile), upstream_brewfile)
     raise "#{upstream_brewfile} no longer has #{type} \"#{name}\"; update the override in Brewfile"
   end
 end
+
+# This machine installs nothing through mas, including App Store apps upstream adds later.
+entries.reject! { |entry| entry.type == :mas }
 
 # General-purpose scripting language
 brew "php"
@@ -34,6 +36,8 @@ cask "obsidian"
 cask "qqmusic"
 # Unpacks archive files
 cask "the-unarchiver"
+# Free messaging and calling application
+cask "wechat"
 # Text input app from WeChat team for Chinese users
 cask "wetype"
 # Youdao Dictionary

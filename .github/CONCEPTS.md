@@ -29,7 +29,7 @@
 - 和 agent 相关的 CLI（`ctx7`、`oracle`）以及 `ops` skill 用到的服务 CLI 在 `Brewfile` 里；`oracle` 来自 `steipete/tap`，因为它没有自更新。`twg` 没有 formula，由 agent 脚本用厂商安装程序安装，由 job 升级。`brew bundle` 没有 gh extension 的条目，Claude Code 的 sandbox 也写不了 gh 的 extension 目录，所以 [`run_onchange_after_install-gh-extensions.sh`](../.chezmoiscripts/run_onchange_after_install-gh-extensions.sh) 在 apply 时安装它们，这不需要 gh 登录。
 - 后台开发工具的版本固定在 `.github/dev-tools`，随上游工单更新。
 - 运行时（通过 proto 管理的 `node`、`bun`、`pnpm`、`go`，以及通过 rustup 管理的 Rust）跟随各自的管理器，不固定版本，也没有等待期。`oracle` 和 `ctx7` 的 formula 拉入的 Homebrew `node`（`oracle` 还有 `pnpm`），以及本地 `Brewfile` 装的 Homebrew `go`，都排在 proto 的 shim 后面，不是运行时渠道，所以这些 CLI 用的 Node 版本本仓库不固定。
-- GUI 和日常 app 是 `Brewfile` 里的 cask，只在 App Store 上架的 app 是 `mas` 条目。
+- GUI 和日常 app 是 `Brewfile` 里的 cask。本机不用 mas 安装软件，本地覆盖层去掉上游的 `mas` formula 和所有 `mas` 条目。
 
 上游的 `Brewfile` 映射到 [`upstream.Brewfile`](../.chezmoitemplates/homebrew/upstream.Brewfile) 副本。`brew bundle` 直接读取源目录里的 [`Brewfile`](../Brewfile)，不经过 chezmoi 渲染，所以本地覆盖层用 Brewfile 本身的 Ruby 写：先执行副本，去掉本机不用的 app 和服务 CLI，例如 Resend 和 Inngest 的 CLI，再加上自己的 app 和 PHP、Composer 等开发工具。副本里没有要去掉的条目时，`brew bundle` 报错。这个覆盖层只能叫 `Brewfile`，规则用 `= Brewfile` 写明它。上游的安装脚本只嵌入本地 `Brewfile` 的 hash，副本更新时不会重跑，所以它也映射到[副本](../.chezmoitemplates/chezmoi/upstream.run_onchange_before_install-brew-packages.sh.tmpl)，本地的[安装脚本](../.chezmoiscripts/run_onchange_before_install-brew-packages.sh.tmpl)引入这个副本，再嵌入 `upstream.Brewfile` 的 hash。
 
