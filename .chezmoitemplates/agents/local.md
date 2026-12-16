@@ -41,7 +41,7 @@ Fix the root cause and direct dependents within authority. If that conflicts wit
 
 `claude` launcher 用保存的订阅或 gateway 模式，除非第一个参数是 `--subscription` 或 `--gateway`；知道任务要走哪条路由时，传其中一个。
 
-Brief delegates neutrally, quoting user authorization verbatim in the brief itself. For repeated review or fix rounds, state the round limit. Only complete, successful runs with the requested reviewer, model and effort count as verdicts.
+Brief delegates neutrally. Separate observations from hypotheses and leave your conclusions open to independent review. Quote user authorization verbatim in the brief itself. For repeated review or fix rounds, state the round limit. Only complete, successful runs with the requested reviewer, model and effort count as verdicts.
 
 ## Coding Principles
 

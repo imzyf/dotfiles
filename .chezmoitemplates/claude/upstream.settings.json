@@ -63,6 +63,8 @@
       "Write"
     ],
     "deny": [
+      "Bash(rex kill *block*)",
+      "Bash(rex session kill *block*)",
       "DesignSync",
       "Edit(~/.claude/.credentials.json*)",
       "Edit(~/*/auth.json*)",
@@ -266,7 +268,7 @@
     "pyright-lsp@claude-plugins-official": true,
     "rexume@rexume": true,
     "rust-analyzer-lsp@claude-plugins-official": true,
-    "typescript-lsp@claude-plugins-official": true
+    "typescript-lsp@claude-plugins-official": false
   },
   "extraKnownMarketplaces": {
     "entwining-claude-marketplace": {
