@@ -89,7 +89,7 @@ Desktop 把已注册的偏好存在 `[desktop]` 下，迁移后删除它们的�
 
 `development` 文件系统 profile 独立存在，它的注释说明了写入列表的理由，以及为什么不拒绝任何读取：共享的禁读路径交给 [agent guard](#agent-guard)。其他写入，例如另一个 checkout 里 linked worktree 的共享 Git 目录，要经过批准的提权，在 sandbox 外运行命令。每个 workspace 根目录下精确列出的只读 `.git/config` 和 `.git/hooks`，和 Claude Code、Pi 拒绝写入的一致，但静态条目跟不到 linked worktree 的共享 Git 目录，所以在 profile 让它可写的地方，这个目录不受保护。profile 不复制各工具的缓存列表，也不放行宽泛的命令。文件系统权限不等于授权：凭据和环境文件什么时候可以改，由 [`local.md`](../.chezmoitemplates/agents/local.md) 的 Protected Inputs 决定，文件系统权限也不授权远程 Git 操作或涉及密钥的 chezmoi 操作。
 
-[`sandbox/excluded-commands.json`](../.chezmoitemplates/sandbox/excluded-commands.json) 为 Codex 渲染 `prefix_rule` 的 `allow` 条目，为 Pi 渲染 `excludedCommands`。匹配的命令在 sandbox 外执行，不经过提权审核或 auto review；只有 sandbox 会破坏日常操作、且这个前缀覆盖的所有操作都适合不经审核运行时，才加入这份清单。Slack 登录要启动浏览器，`pgrep` 和指定的 Surge 诊断需要看到 sandbox 外的进程。`ps` 可能输出其他进程的环境变量，故不加入；Surge 的状态修改、配置档导出和 HTTP 探测也不加入。Claude Code 的 `sandbox.excludedCommands` 仍受它自己的权限规则和分类器约束，所以不共用这份清单。
+[`sandbox/excluded-commands.json`](../.chezmoitemplates/sandbox/excluded-commands.json) 为 Codex 渲染 `prefix_rule` 的 `allow` 条目，为 Pi 渲染 `excludedCommands`。匹配的命令在 sandbox 外执行，不经过提权审核或 auto review；只有 sandbox 会破坏日常操作、且这个前缀覆盖的所有操作都适合不经审核运行时，才加入这份清单。`pgrep` 和指定的 Surge 诊断需要看到 sandbox 外的进程。`ps` 可能输出其他进程的环境变量，故不加入；Surge 的状态修改、配置档导出和 HTTP 探测也不加入。Claude Code 的 `sandbox.excludedCommands` 仍受它自己的权限规则和分类器约束，所以不共用这份清单。
 
 [Browser modifier](../dot_codex/browser/modify_config.toml) 把[它的模板](../.chezmoitemplates/codex/browser/config.toml)覆盖到 Desktop 在那里写入的 full-CDP 和上传允许列表上，有意给予无需确认的 full-CDP 控制，让 agent 的运行不需要有人在键盘前。保留 `~/.codex/plugins/cache/openai-bundled/browser` 作为唯一额外的只读路径，让可信 worker 能加载 Desktop 的 Browser 服务：没有它，Chrome 无法通过可信 RPC 的路径校验（[openai/codex#40254](https://github.com/openai/codex/issues/40254)），而 chezmoi 的 `private_`、`readonly_` 源文件和 `chmod` 都不能建立可信的权限根。只有在删除源文件规则、apply、完全重启 Desktop、确认实际权限表里已经没有这条规则，并且新任务第一次初始化 Chrome 就成功、之前没有尝试或重试之后，才删除这个例外。
 
@@ -277,6 +277,7 @@ glab/GLAB_CONTAINER_REGISTRY_DOMAINS
 npm/NPM_PRIVATE_SCOPES
 pi/ANTHROPIC_API_KEY
 pi/RC_GATEWAY_API_KEY
+slack/SLACKCLI_TOKEN
 typesafe/TYPESAFE_API_KEY
 ```
 
@@ -290,3 +291,4 @@ typesafe/TYPESAFE_API_KEY
 - `glab`：[glab 设置脚本](../.chezmoiscripts/run_onchange_after_setup-glab.sh.tmpl)在 `mk run` 下的命令里，把私有 GitLab 的 OAuth application ID `GITLAB_CLIENT_ID` 和用逗号分隔的 container registry 域名 `GLAB_CONTAINER_REGISTRY_DOMAINS` 写进 glab 的配置；变量名就是 glab 自己读的名字。
 - `npm`：[npm registry 设置脚本](../.chezmoiscripts/run_after_setup-npm-registry.sh.tmpl)把 `NPM_PRIVATE_SCOPES` 里用逗号分隔的每个 scope 指向 `private.npmHost` 提示输入的 registry 主机，写进 `~/.npmrc`；这个 registry 拒绝保存的 token 时，通过浏览器重新登录。从列表里删掉的 scope 仍留在 `~/.npmrc` 里，要运行 `npm config delete <scope>:registry` 才会删掉。
 - `pi` 和 `typesafe`：[Pi 模型配置](../private_dot_pi/private_agent/private_models.json.tmpl)用 `mk get` 从 `pi` namespace 读取 `ANTHROPIC_API_KEY` 和 `RC_GATEWAY_API_KEY`，从 `typesafe` namespace 读取 `TYPESAFE_API_KEY`。
+- `slack`：[`~/.local/bin/slackcli`](../dot_local/bin/executable_slackcli.tmpl) 挡在 Homebrew 的 `slackcli` 前面，在 `mk run --store icloud slack/SLACKCLI_TOKEN` 下运行它，所以 agent 和 ops skill 直接调用 `slackcli`，每台 Mac 共用一个 Slack user token。Slack 拒绝这个 token 时，wrapper 通过 `private.rcGatewayBaseUrl` 提示输入的 gateway 上的 Slack OAuth bridge 申请新 token：在 agent 浏览器的后台标签页里批准 Slack 的授权页，把 token 写进这个条目，再把命令重跑一次。那个浏览器里只有 Slack 或 gateway 的登录要交给 agent 处理。条目不存在时 wrapper 不会申请，所以新 Mac 要先写入一个值，无效的占位值也可以，第一次运行时会换成新 token。
