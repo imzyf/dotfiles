@@ -30,12 +30,8 @@ cask "clash-verge-rev"
 cask "dbeaver-community"
 # GIT client
 cask "fork"
-# Knowledge base that works on top of a local folder of plain text Markdown files
-cask "obsidian"
 # Chinese music streaming application
 cask "qqmusic"
-# Unpacks archive files
-cask "the-unarchiver"
 # Free messaging and calling application
 cask "wechat"
 # Text input app from WeChat team for Chinese users
