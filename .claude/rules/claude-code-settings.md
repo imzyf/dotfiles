@@ -72,7 +72,8 @@ auto-dream 按用户的决定在不开遥测的情况下打开。`claude` launch
 
 ## Sandbox
 
-- `excludedCommands` 的条目是命令形状，不会识别 wrapper。只有命令的每一段（按 `&&`、`||`、`|`、`;`、`&`、换行切分）都是被排除的命令、只带它自己的参数时，整个调用才被豁免，`2>&1` 这类文件描述符复制除外。命令替换或 heredoc、任何不豁免的段、行内变量赋值都会让它留在 sandbox 里，但单独的 `env` 或 `time` 前缀，以及 CLI 认为无害的赋值（`TERM`、`LANG`、`NODE_ENV`）除外。Git 的 `-C`、`-c`、`--git-dir` 和 `--work-tree` 过不了一项内置检查，任何条目都改不了；指定文件的选项也一样，比如 `git config --file` 和 `git archive -o`，即使用工作目录里的相对路径；文档列出的带绝对路径、`~` 路径或 `..` 路径的 `git clone`、`init`、`worktree add`、`worktree move`、`bundle create` 也一样。单纯的 `git config --local` 和 `git --no-pager` 仍然豁免。只有实际遇到失败后才放宽匹配。
+- `excludedCommands` 的条目是命令形状，不会识别 wrapper。只有命令的每一段（按 `&&`、`||`、`|`、`;`、`&`、换行切分）都是被排除的命令、只带它自己的参数时，整个调用才被豁免；没有管道的调用里，`2>&1` 这类文件描述符复制不影响豁免：`ps … 2>&1 | git …` 仍然在 sandbox 里，即使两个程序都被排除。命令替换或 heredoc、任何不豁免的段、行内变量赋值都会让它留在 sandbox 里，但单独的 `env` 或 `time` 前缀，以及 CLI 认为无害的赋值（`TERM`、`LANG`、`NODE_ENV`）除外。Git 的 `-C`、`-c`、`--git-dir` 和 `--work-tree` 过不了一项内置检查，任何条目都改不了；指定文件的选项也一样，比如 `git config --file` 和 `git archive -o`，即使用工作目录里的相对路径；文档列出的带绝对路径、`~` 路径或 `..` 路径的 `git clone`、`init`、`worktree add`、`worktree move`、`bundle create` 也一样。单纯的 `git config --local` 和 `git --no-pager` 仍然豁免。只有实际遇到失败后才放宽匹配。
+- `pre-bash-check-git-writes.sh` 提前拒绝会在 sandbox 里运行的 Git 写操作，因为写到一半碰到只读路径会让 agent 去问用户，而指令没能阻止带管道的写操作。保留经过试验验证的 `shape` 和 `other` 两条提示；只有带管道的写操作（[claude-code#103677](https://github.com/anthropics/claude-code/issues/103677)）和带 `cd` 或 `-C` 的写操作都不用询问就能成功时，才去掉这个 sandbox 检查。
 - sandbox 里的 socket 客户端，如果 socket 不在 `allowUnixSockets` 里，只会报一个 `Operation not permitted`，没有别的信息；加上 `2>/dev/null` 连这个都看不到，但调用仍然失败。
 - `ps` 和 `pgrep` 被排除，因为 Claude 的 Seatbelt profile 只让 sandbox 里的进程看到同一个 sandbox 里的进程，没有设置能放宽。所以 `ps … | grep` 这样的 pipeline 留在 sandbox 里会失败，而单独的 `pgrep -lf PATTERN` 能用。等 sandbox 里的 `ps -ax` 能列出外面的进程时，删掉这两个条目。
 - `surge-cli` 因为同样的进程边界被排除：它检查控制 socket 背后的 Surge 进程，所以在 sandbox 里即使 socket 已经允许，它也回答 `Surge isn't running on the local machine`，agent 会照字面相信。带管道的调用留在 sandbox 里，同样失败。
@@ -84,7 +85,7 @@ auto-dream 按用户的决定在不开遥测的情况下打开。`claude` launch
 `allowWrite` 列出 sandbox 里的工作不管从哪个项目启动都会写入的位置。工作目录以外的仓库属于具体任务，不放在这里。只有实际遇到拒绝后才加路径，不要加整个 home 或源代码目录。路径写在共享的 [`sandbox/allowed-write-paths.json`](../../.chezmoitemplates/sandbox/allowed-write-paths.json) 里，Pi 的命令 sandbox 和 Codex 的文件系统 profile 也读它；设置片段只额外加上 `~/.claude` 和 `~/.codex`，Pi 的 sandbox 不保护这两个目录里的 agent 设置。
 
 - `~/.codex` 给 sandbox 里管理 Codex 状态的工具用，比如 `gh skill update --agent codex`；codex 本身被排除，在 sandbox 外运行。sandbox 里的写入因此也能改 chezmoi 管理的 `~/.codex/config.toml`，那里出现说不清来源的 drift 时要当作可疑。
-- `~/.claude`、`~/.pi`、`~/.local/bin` 和 `~/.local/state/rexume` 按用户的决定加入：agent 的 session 存储（比如项目移动后给 Pi 的 session 目录改名）、工具入口，以及 `rexume task` 从 sandbox 里的 shell 写入、Pi 也共用的 Rexume 状态。写进这些地方的部分内容之后会在 sandbox 外运行，用户接受了这个代价，两个运行时都是。Claude 在 `~/.claude` 里的内置写入禁止仍然生效，`~/.pi/agent/auth.json` 这样的凭据文件由 guard 保护，不靠 sandbox。
+- `~/.claude`、`~/.pi`、`~/.local/bin` 和 `~/.local/state/rexume` 按用户的决定加入：agent 的 session 存储（比如项目移动后给 Pi 的 session 目录改名）、工具入口，以及 `rexume task` 从 sandbox 里的 shell 写入、Pi 也共用的 Rexume 状态。用户接受写进这些地方的部分文件之后会在 sandbox 外运行。在 Claude Code 里，`~/.claude` 内置的写入禁止仍然生效，guard 保护 `~/.pi/agent/auth.json`。虽然共用同一份可写列表，[Pi 的 sandbox](../../private_dot_pi/private_agent/extensions/sandbox.json.tmpl) 仍让 `~/.pi` 和 `PATH` 上的目录保持只读。
 - `~/.claude/settings.json` 的覆盖层按用户的决定加入 `~/Projects/saas/one.noindex`，那里放 `~/Projects/saas/one` 的 worktree。只有 Claude Code 加了这个路径。每个 worktree 的 `.git` 文件也因此可写，而 Claude 只在工作目录里保护 `.git`，被排除的 `git` 在 sandbox 外读取它指向的 Git 目录。
 - `/private/tmp/claude-<uid>` 是 Claude 的 sandbox `TMPDIR`，让 Pi worker 写入 Claude Code 编排者分给它们的结果文件。Claude 换了这个目录时跟着改。
 - `~/.config` 下只有[凭据目录登记表](../../.chezmoitemplates/sandbox/credential-directories.json)里标记 `allowWrite` 的各工具目录可写，给在那里保存自己 session 的 CLI 用：sandbox 里的 OAuth 刷新如果轮换了 refresh token 却存不回去，session 就丢了。`~/.config` 的其余部分按用户的决定保持只读：那里有在 sandbox 外运行的 Git、shell 和终端配置，sandbox 里写入的内容会在 sandbox 外生效。对它的写入，比如用户要求的修改，走提权流程。登记表也把这些目录声明给 [guard](../../.github/CONCEPTS.md#agent-guard)，因为可写意味着 agent 能读到里面的 session，只有 guard 能拒绝这些读取。上游用 `.github/tests/` 里的测试拒绝共享可写列表里出现 `~/.config` 条目，本仓库只观察这些测试，不运行，所以改这个列表时要自己检查。
@@ -92,6 +93,7 @@ auto-dream 按用户的决定在不开遥测的情况下打开。`claude` launch
 - `~/.gnupg/trustdb.gpg` 是 `~/.gnupg` 下唯一可写的路径。gpg 以读写方式打开信任数据库，只在 `EACCES` 或 `EROFS` 时退回只读；Seatbelt 返回的是 `EPERM`，配合 keyboxd，由此产生的致命错误会让 gpg 在退出时死锁，所以 sandbox 里的签名验证会卡住。代价是任何 sandbox 里的命令都能改写 ownertrust，而它决定 `%G?` 报告什么。导入密钥或改 ownertrust 之后，sandbox 里的第一次验证仍会卡在信任检查的锁上，直到有一个用到信任的 gpg 调用在 sandbox 外运行。不要用 `no-auto-check-trustdb` 填这个空档：它是全局的，数据库就永远不会刷新，用户自己的密钥会显示 `[unknown]`。等 GnuPG 能以只读方式打开被禁止写入的信任数据库时，删掉这个条目。
 - 渲染出来的 `getconf DARWIN_USER_TEMP_DIR` 条目存在，是因为 macOS 的 `mktemp` 不带 `-p` 或显式模板时会忽略 sandbox 的 `TMPDIR`，而 Claude 内置的允许列表去掉了这个目录（[sandbox-runtime#182](https://github.com/anthropics/sandbox-runtime/pull/182)）。没有它，脚本和第三方工具里的这类调用会失败，agent 会不开 sandbox 重试，所以不要用改写调用方来代替它。保留精确的 `T/` 路径，不要用 `/var/folders` 的 glob，那会重新打开同级的 `C/` 和 `0/`。只有 Claude 重新允许这个目录后才删掉，并用隔离的 `CLAUDE_CONFIG_DIR` 测试，因为合并的用户设置会让原地删除的测试错误地通过。
 - `~/.oracle` 下只有 `~/.oracle/sessions` 可写，所以 sandbox 里的命令改不了 `~/.oracle/config.json`；没有它，Oracle 启动时就报 `EPERM`。
+- `~/.docker` 下只有 `~/.docker/buildx` 可写：`docker` 的排除不覆盖 `make up` 这类脚本启动的构建。sandbox 里的 buildx 要在那里记录 builder 的最近活动，还要在旁边写构建引用和当前 builder，其中一部分通过顶层的临时文件写入，所以只放开 `activity` 仍会失败；没有这个条目，它在构建之前就报 `EPERM`。Docker socket 本来就让 sandbox 里的客户端能做比这个目录更多的事；写着 registry 凭据 helper 的 `~/.docker/config.json` 仍然只读。
 - `~/.snowflake` 下只有 `~/.snowflake/logs` 可写：Snowflake CLI 启动时在那里打开日志文件，没有这个条目，每个 `snow` 命令在连接之前就报 `EPERM` 失败。
 - `/private/tmp/pnpm-*-<uid>` 覆盖 pnpm 按用户分的锁目录，每种锁一个。pnpm 把它们放在 `$XDG_RUNTIME_DIR` 下，没有它就放在 `/tmp`，而不是 `TMPDIR`，好让使用不同临时目录的进程共用同一把锁；没有这个条目，sandbox 里的安装和 `pnpm run` 触发的安装会发出警告，然后不加锁继续。glob 让 pnpm 以后新增的锁类型也被覆盖。sandbox-runtime 只拿 glob 允许条目去匹配被命名的路径本身，并丢掉结尾的 `/**`，所以配套的 `/**/*` 条目打开 pnpm 在每个锁目录里创建的目录。
 - `/private/tmp/diff.*` 给 macOS 的 `/usr/bin/diff` 用，它把管道或进程替换的输入复制到写死的 `/tmp` 路径。等 `diff` 遵守 `TMPDIR` 时删掉。
@@ -110,7 +112,7 @@ auto-dream 按用户的决定在不开遥测的情况下打开。`claude` launch
   - `/private/tmp/claude-<uid>` 是 sandbox 自己的 `TMPDIR`，sandbox 里通过 mbx 的 Cargo 构建在这里绑定缓存 socket；没有它，每次构建都会警告并退回 FIFO。Claude 换了 sandbox `TMPDIR` 时跟着改。
 - `allowLocalBinding=true` 也会放出到 `localhost:*` 的出站访问，所以本地 server 的 sandbox 里的客户端也依赖它；不要把它收窄到只给 server 一侧。
 - `allowMachLookup` 里的 `com.apple.trustd.agent` 让基于 Go 的 CLI 能验证证书；唯一的替代是 `enableWeakerNetworkIsolation`，schema 把它标为降低安全性。Mach lookup 条目修不了 Chromium 的 `bootstrap_check_in` 拒绝，那需要 `mach-register`（[报告](https://github.com/anthropics/claude-code/issues/82660)，[能力请求](https://github.com/anthropics/sandbox-runtime/issues/210)）；本地全局指令里没有负责这项检查的规则。
-- `NODE_USE_ENV_PROXY=1` 让 Node 的 `fetch` 遵守 sandbox 代理；没有它，`ctx7` 这样的 sandbox 里的 Node CLI 即使访问允许的主机也报 `fetch failed`。`HTTPS_PROXY` 没设置时它不起作用。只有在干净重启的 session 里，用 `fetch` 的 sandbox 里的 Node CLI 不靠它也能成功时，才删掉它。
+- `NODE_USE_ENV_PROXY=1` 让 Node 的 `fetch` 遵守 sandbox 代理；没有它，`ctx7` 这样的 sandbox 里的 Node CLI 即使访问允许的主机也报 `fetch failed`。只有在干净重启的 session 里，用 `fetch` 的 sandbox 里的 Node CLI 不靠它也能成功时，才删掉它。
 
 ## 模型、上下文和 statusline
 
