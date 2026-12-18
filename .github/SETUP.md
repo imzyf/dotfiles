@@ -49,7 +49,7 @@ sh -c "$(curl -fsLS https://get.chezmoi.io)" -- -b "$(mktemp -d)" init --apply i
 
 Homebrew 会安装 [Rex Snapshot](../Brewfile)。打开一个本机的 Rex app，如果安装期间它就在运行，重新打开一次。让 server 保持运行。在普通的 Rex pane 里、agent 的 sandbox 之外运行一次 [`setup-rex`](../dot_local/bin/executable_setup-rex)。在 Codex 里用 `/hooks` 检查并信任 Rex 和 Rexume 的 hook。
 
-运行 `chrome-agent`，或者打开一个 Claude Code、Codex 或 Pi 会话，启动 [agent 浏览器](CONCEPTS.md#agent-浏览器)。本机任何进程都能使用它的会话，包括通过你的身份提供方访问其他 app。所以在 Chrome Beta 里只登录 ChatGPT、agent 要用的工作服务，以及 `snow` 用的身份提供方。如果通过 Google 登录 ChatGPT，之后退出 Google，ChatGPT 仍会保持登录。
+运行 `chrome-agent`，或者打开一个 Claude Code、Codex 或 Pi 会话，启动 [agent 浏览器](CONCEPTS.md#agent-浏览器)。本机任何进程都能使用它的会话，包括通过你的身份提供方访问其他 app。所以在 Chrome Beta 里只登录 ChatGPT、agent 要用的工作服务，以及 `snow` 用的身份提供方。如果通过 Google 登录 ChatGPT，之后退出 Google。
 
 ## 日常操作
 

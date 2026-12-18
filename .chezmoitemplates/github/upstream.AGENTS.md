@@ -6,6 +6,7 @@ This repository is public. Unless the user says otherwise, its tracked paths, fi
 
 ## Workflow
 
+- Push only on request, even to task branches. For local work, omit push status and offers to push.
 - Edit `.chezmoi.toml.tmpl` and run `chezmoi init` to regenerate `~/.config/chezmoi/chezmoi.toml`.
 - Put Claude-only project rules in `.claude/rules/`.
 - Before committing, run `chezmoi status --exclude=encrypted <dest-path>` and `chezmoi diff --recursive --exclude=encrypted <dest-path>` for each changed non-secret managed target. Never run bare status or diff because either can expose plaintext. Reserve repository-wide status for requested drift audits and report inaccessible targets without widening permissions.
@@ -23,7 +24,7 @@ Keep repository ciphertext, including `encrypted_*.asc`, opaque under [Protected
 
 In both languages, the [README](.github/README.md) tells newcomers in short sentences what is worth borrowing and links to the details. [SETUP](.github/SETUP.md) covers adapting, installing, operating, and updating the setup. [CONCEPTS](.github/CONCEPTS.md) explains design choices and lifecycle across files.
 
-Give each action one owner. Repeat guidance only when it serves a different decision, boundary, or audience, and link to the owner for supporting detail. When an incident prompts a policy change, define the distinguishing test first and keep incident-specific names out of the rule.
+Give each action one owner. Repeat guidance only when it serves a different decision, boundary, or audience, and link to the owner for supporting detail. In a documentation audit, check even unchanged claims about other tools against their current code or docs and include those claims in the review. When an incident prompts a policy change, define the distinguishing test first and keep incident-specific names out of the rule.
 
 ## Before inspecting, changing, or running a matching surface
 
