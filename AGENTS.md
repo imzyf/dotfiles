@@ -24,7 +24,7 @@
 - 维护地图：[README](.github/README.md) 介绍本仓库从上游继承了什么、怎么跟随上游，功能介绍引用上游 README，重要文件只给链接。[SETUP](.github/SETUP.md) 和 [CONCEPTS](.github/CONCEPTS.md) 以上游副本为底写成中文版，结构和上游相同，本地不同的地方写成本地的事实。本仓库没有英文版文档。
 - 按章节阅读：上游指令让 agent 先读 CONCEPTS 的对应章节，本仓库读本地 CONCEPTS 里对应的中文章节；Claude Code 的设置读本地的 [`.claude/rules/claude-code-settings.md`](.claude/rules/claude-code-settings.md)。
 - 本仓库不运行 CI，也不带测试和 workflow，上游指令里关于仓库校验、workflow、测试和改完 skill 运行校验命令的部分不适用。`dot_agents/skills` 里的 skill 都跟随上游，不在本地修改。
-- 上游的根模板引入共享的指令片段，本仓库不用这些片段：Claude Code、Codex 和 Pi 的根模板只引入 [`.chezmoitemplates/agents/local.md`](.chezmoitemplates/agents/local.md)。它的每个章节和上游根模板引入的一个片段同名，顺序也相同，不加没有对应片段的章节。写或改写 `local.md` 的规则前，先读同名的上游片段，再在 `.chezmoitemplates/agents/` 里找管同一件事的句子，因为相关约束可能写在别的片段里。找到了，就以上游的写法、条件和例外为基础来写，再结合本地的情况调整；找不到，才自己写。提交 `local.md` 的规则改动时，commit message 写明参考了哪个上游片段的哪句话；没有找到对应句子的，写明没有找到，以及这条规则是由什么问题引出的。
+- 上游的根模板引入共享的指令片段，本仓库不用这些片段：Claude Code、Codex 和 Pi 的根模板只引入 [`.chezmoitemplates/agents/local.md`](.chezmoitemplates/agents/local.md)。它的每个章节和上游根模板引入的一个片段同名，顺序也相同，不加没有对应片段的章节。`local.md` 里的决策规则由三个 runtime 共用，只有传达或强制的方式按各 runtime 的能力调整。撤掉某个 workaround 前，先在每个受影响的 runtime 里确认，没有它时是什么在防止原来的问题。写或改写 `local.md` 的规则前，先读同名的上游片段，再在 `.chezmoitemplates/agents/` 里找管同一件事的句子，因为相关约束可能写在别的片段里。找到了，就以上游的写法、条件和例外为基础来写，再结合本地的情况调整；找不到，才自己写。提交 `local.md` 的规则改动时，commit message 写明参考了哪个上游片段的哪句话；没有找到对应句子的，写明没有找到，以及这条规则是由什么问题引出的。
 
 ## 本仓库的工作流程
 
