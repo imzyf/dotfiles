@@ -26,7 +26,7 @@ LaunchAgent 在登录时和之后定期启动缺失的 daemon，并替换还在�
 
 按一个工具能等多久新版本，选择它的安装和更新方式。
 
-- Coding agent 跟随最新版本。Claude Code 和 Pi 由厂商安装程序安装。Claude Code 自己更新。unattended job 分别更新 Pi 和它的扩展，并升级 [`Brewfile`](../Brewfile) 里官方的 `codex` cask。
+- Coding agent 跟随最新版本。Claude Code 和 Pi 由厂商安装程序安装。Claude Code 自己更新。unattended job 分别更新 Pi 和它的扩展，并升级 [`Brewfile`](../Brewfile) 里的 `antigravity-cli` 和官方的 `codex` cask。`antigravity-cli` cask 关掉了 `agy` 的自动更新。
 - `Brewfile` 安装 `ctx7`、`oracle`（来自 `steipete/tap`）和 `ops` skill 用到的服务 CLI，`twg` 除外。`twg` 由 agent 安装程序安装，由 unattended job 升级。Claude Code 的 sandbox 写不了 gh 的 extension 目录，所以 [setup 脚本](../.chezmoiscripts/run_onchange_after_install-gh-extensions.sh)在 apply 时安装 gh extension。安装可以早于[后台升级需要的 gh 登录](SETUP.md#装完之后)。
 - 后台开发工具的版本固定在 `.github/dev-tools`，随上游工单更新。
 - proto 管理 Node.js、Bun、pnpm 和 Go，rustup 管理 Rust。本仓库不给这些运行时固定版本，也不设等待期。proto 的 shim 要排在 Homebrew 前面，这样 CLI 依赖拉入的 Homebrew Node.js 和本地 `Brewfile` 装的 Homebrew `go` 不会覆盖项目选定的版本。
@@ -104,7 +104,7 @@ Desktop 把已注册的偏好存在 `[desktop]` 下，迁移后删除它们的�
 
 [Browser modifier](../dot_codex/browser/modify_config.toml) 把[它的模板](../.chezmoitemplates/codex/browser/config.toml)覆盖到 Desktop 在那里写入的 full-CDP 和上传允许列表上，有意给予无需确认的 full-CDP 控制，让 agent 的运行不需要有人在键盘前。保留 `~/.codex/plugins/cache/openai-bundled/browser` 作为唯一额外的只读路径，让可信 worker 能加载 Desktop 的 Browser 服务：没有它，Chrome 无法通过可信 RPC 的路径校验（[openai/codex#40254](https://github.com/openai/codex/issues/40254)），而 chezmoi 的 `private_`、`readonly_` 源文件和 `chmod` 都不能建立可信的权限根。只有在删除源文件规则、apply、完全重启 Desktop、确认实际权限表里已经没有这条规则，并且新任务第一次初始化 Chrome 就成功、之前没有尝试或重试之后，才删除这个例外。
 
-`features.network_proxy = true` 对 sandbox 里的命令执行 profile 的域名和 Unix socket 规则。Claude Code、Codex 和 [Pi 的命令 sandbox](#pi-配置) 从 [`sandbox/allowed-domains.json`](../.chezmoitemplates/sandbox/allowed-domains.json) 和 [`sandbox/allowed-unix-sockets.json`](../.chezmoitemplates/sandbox/allowed-unix-sockets.json) 渲染共享的域名和 socket；Claude Code 和 Pi 还渲染那里的其他列表。共享域名列表里由 `tailnetDomain` 渲染的条目在本机是 `*.tailnet.invalid`，`invalid` 是保留的顶级域名，永远解析不到。开发服务器和浏览器 SSO 回调需要 `allow_local_binding`，所以保留它。它也关掉了代理的私有地址检查，允许列表里的主机名因此可以访问私有地址。代理转发的请求仍受允许列表约束。直接连局域网的连接可能在 OS sandbox 里失败，而不显示代理的拒绝。Web search、MCP、Browser 和 Computer Use 有各自的网络控制。修改代理功能后重启 Desktop。
+`features.network_proxy = true` 对 sandbox 里的命令执行 profile 的域名和 Unix socket 规则。Claude Code、Codex 和 [Pi 的命令 sandbox](#pi-配置) 从 [`sandbox/allowed-domains.json`](../.chezmoitemplates/sandbox/allowed-domains.json) 和 [`sandbox/allowed-unix-sockets.json`](../.chezmoitemplates/sandbox/allowed-unix-sockets.json) 渲染共享的域名和 socket；Claude Code 和 Pi 还渲染那里的其他列表。共享域名列表里由 `tailnet.dnsName` 渲染的条目在本机是 `*.tailnet.invalid`，`invalid` 是保留的顶级域名，永远解析不到。开发服务器和浏览器 SSO 回调需要 `allow_local_binding`，所以保留它。它也关掉了代理的私有地址检查，允许列表里的主机名因此可以访问私有地址。代理转发的请求仍受允许列表约束。直接连局域网的连接可能在 OS sandbox 里失败，而不显示代理的拒绝。Web search、MCP、Browser 和 Computer Use 有各自的网络控制。修改代理功能后重启 Desktop。
 
 Claude Code 报告为 sandbox violation 的附带网络请求，在 Codex 里可能让整条命令停下。工具自己的遥测、更新检查或平台探测，用它的开关在 [`dot_zshenv`](../dot_zshenv) 里关掉，从终端启动的每个 agent 都继承这个文件的设置。只有没有这种开关的请求，才按[准入规则](../.claude/rules/claude-code-settings.md#sandbox)考虑加进共享允许列表；一个主机因为别的请求被允许后，它的开关仍然保持设置。
 
@@ -169,6 +169,10 @@ Pi 的 `npmCommand` 对整个 `@earendil-works/*` scope 免除 npm 的[发布时
 
 `~/.pi/agent` 下的凭据、session、已安装的包和记录的信任决定都归运行时，所以这个目录绝不能整个纳入管理。两个托管的源目录保持 `private_`，以保留 0700 权限。
 
+### Antigravity CLI 配置
+
+每台 Mac 保留自己的模型和受信任目录。[设置 modifier](../dot_gemini/antigravity-cli/modify_private_settings.json) 管理[外观和用量指示器](../.chezmoitemplates/antigravity/settings.json)。[hooks modifier](../dot_gemini/config/modify_private_hooks.json) 只替换 `~/.gemini/config/hooks.json` 里的 `dotfiles`。桌面 app 和 IDE 共用这份注册表，所以 [CLI 适配器](../dot_gemini/antigravity-cli/private_hooks.ts.tmpl)跳过它们的 transcript。
+
 ### Oracle 配置
 
 [config modifier](../private_dot_oracle/modify_private_config.json) 把[模板](../.chezmoitemplates/oracle/config.json)里的 key 覆盖到 `~/.oracle/config.json` 上，其余 key 由各台机器自己维护；`browser.chatgptUrl` 留在本机，因为本仓库是公开的。模板让手动运行的 Oracle 使用和 [oracle skill](../dot_agents/skills/oracle/SKILL.md) 一样的 attach 和模型选择方式，用 `browser.remoteChrome` 连接 [agent 浏览器](#agent-浏览器)，并让浏览器留在后台、关掉通知，因为启动运行的 agent 会等待结果。
@@ -209,9 +213,11 @@ app 和 server 各自更新。[Shell 启动文件](../dot_zshenv)先用 pane 的
 
 ## Agent guard
 
-[agent-guard 包](https://github.com/Entwining/agent-guard)由 [`Brewfile`](../Brewfile) 从 `Entwining/tap` 安装，负责 guard 的规则、解析器和测试。[Claude Code 设置](../.chezmoitemplates/claude/settings.json)、[Codex requirements](../.chezmoitemplates/codex/requirements.toml) 下的 [`guard-bash`](../dot_codex/managed-hooks/executable_guard-bash)，以及 [Pi 扩展包](https://github.com/Entwining/pi-extensions#extensions)里的适配器，都运行它的 Homebrew 二进制。
+[agent-guard 包](https://github.com/Entwining/agent-guard)由 [`Brewfile`](../Brewfile) 从 `Entwining/tap` 安装，负责 guard 的规则、解析器和测试。[Claude Code 设置](../.chezmoitemplates/claude/settings.json)、[Codex requirements](../.chezmoitemplates/codex/requirements.toml) 下的 [`guard-bash`](../dot_codex/managed-hooks/executable_guard-bash)，以及 [Pi 扩展包](https://github.com/Entwining/pi-extensions#extensions)里的适配器，还有 [Antigravity CLI](#antigravity-cli-配置)，都运行它的 Homebrew 二进制。用 `/opt/homebrew/opt/agent-guard/bin/agent-guard`，因为 `brew upgrade` 安装新版前会先删掉 `/opt/homebrew/bin` 里的链接，而 `opt` 路径在安装期间仍指向上一个版本。
 
-guard 启动不了时，三个 agent 都必须阻止受保护的调用。Claude Code 和 Codex 的 hook 要保持 `onFailure` 为 `"block"`。hook 超时要大于 guard 的内部时限，升级时查看 [guard 的运行时要求](https://github.com/Entwining/agent-guard/blob/main/docs/setup.md#register-claude-code)。`guard-bash` 自己处理缺失的二进制，这样报错里能写出安装命令。
+guard 启动不了时，每个 agent 都必须阻止受保护的调用。Claude Code 和 Codex 的 hook 要保持 `onFailure` 为 `"block"`。hook 超时要大于 guard 的内部时限，升级时查看 [guard 的运行时要求](https://github.com/Entwining/agent-guard/blob/main/docs/setup.md#register-claude-code)。`guard-bash` 自己处理缺失的二进制，这样报错里能写出安装命令。
+
+Antigravity [忽略用户 hook 的执行错误](https://antigravity.google/docs/hooks/)。`PreToolUse` 或 `PostToolUse` 失败时，[shell 兜底](../.chezmoitemplates/antigravity/hooks.json)以成功状态退出，拒绝这次调用或扣下输出。shell 启动失败或 hook 超时时它无法起作用。
 
 command sandbox 和 guard 防止 agent 因失误或听从读到的内容里植入的指令而损坏机器或泄露凭据，挡不住有意绕过它们的 agent；那需要单独的账号或机器，而这套环境放弃了这一点，因为 agent 要用用户自己已登录的 CLI、工具链和 checkout。guard 不认识的凭据目录在 [`sandbox/credential-directories.json`](../.chezmoitemplates/sandbox/credential-directories.json) 里登记一次，它生成 guard 的声明，guard 因此拒绝 agent 读取这些目录。标记 `allowWrite` 的条目属于要在那里刷新登录的 CLI，这些目录同时对 sandbox 里的命令可写，轮换后的 token 才能存回去。声明所在的 `~/.config/agent-guard` 不能出现在任何 sandbox 写入路径里，否则 sandbox 里运行的代码能改掉它。Claude Code 的设置不用 `Read` deny 保护凭据文件，因为 Claude Code 会把这类规则并入 sandbox，作用到 sandbox 里的每个进程；agent 自己的读取由 guard 拦截。
 
@@ -237,7 +243,9 @@ agent 工作时让 Chrome Beta 留在后台。打开 `/json/new` 或调用不带
 
 ## 共享 agent 指令
 
-Claude Code、Codex 和 Pi 共用的行为写在 [`local.md`](../.chezmoitemplates/agents/local.md)，三个运行时的根文件都只引入它。它的每个章节和上游 [`.chezmoitemplates/agents/`](../.chezmoitemplates/agents/) 里的一个片段同名，顺序也相同。渲染出来的评估文档是派生的证据，不放进仓库。
+Claude Code、Codex、Pi 和 Antigravity CLI 共用的行为写在 [`local.md`](../.chezmoitemplates/agents/local.md)，四个运行时的根文件都只引入它。它的每个章节和上游 [`.chezmoitemplates/agents/`](../.chezmoitemplates/agents/) 里的一个片段同名，顺序也相同。渲染出来的评估文档是派生的证据，不放进仓库。Antigravity 从 [`~/.gemini/AGENTS.md`](../dot_gemini/private_AGENTS.md.tmpl) 读取它，在它的[全局规则位置](https://antigravity.google/docs/rules/)里只保留这一份。
+
+换新一代模型是检查这些指令的时机，不是重写它们的理由。先更新固定的模型 ID，再用保存的用例在当前文本上、用每个运行时的主模型跑一遍。只有用例在那里失败，或者实际使用已经满足某条撤回条件时才改文字。没有通过对比就落地的改动，记下带阈值和截止日期的撤回条件，到期写下结论，`no change` 也要写。
 
 Pi 通过 [`~/.pi/agent/AGENTS.md`](../private_dot_pi/private_agent/private_AGENTS.md.tmpl) 读取共享指令，不用 `APPEND_SYSTEM.md`，因为项目的 `.pi/APPEND_SYSTEM.md` 会替换同名的全局文件，而全局和项目的 context 文件可以共存。
 
@@ -248,6 +256,7 @@ Pi 通过 [`~/.pi/agent/AGENTS.md`](../private_dot_pi/private_agent/private_AGEN
 - Claude Code 的 [`reminders.sh`](../dot_claude/hooks/executable_reminders.sh.tmpl) 和 Codex 托管的 [`reminders`](../dot_codex/managed-hooks/executable_reminders.tmpl) 在每次 `UserPromptSubmit` 和来源为 `compact` 的 `SessionStart` 各交付一份。Claude Code 子 agent 收不到 `UserPromptSubmit`，所以由 `SubagentStart` 用 JSON `additionalContext` 交付证据提醒，这个事件会忽略普通输出。Codex 给委派的任务本来就会提交提示。
 - Codex 要靠 [requirements 脚本](../.chezmoiscripts/run_onchange_after_setup-codex-requirements.sh.tmpl)注册这个 hook。它处理提示的分支还带着 Codex 专用的 Markdown 链接规则。Codex 在压缩和下一轮之间退出时，[排队的提醒可能丢失](https://github.com/openai/codex/issues/56316)，hook 在 resume 时补不回来。
 - [Pi 的 `reminders.ts` 扩展](../private_dot_pi/private_agent/extensions/reminders.ts.tmpl)把提醒插进请求，不保存在 session 里。证据提醒放在每条提示之后，两种提醒放在压缩后保留下来的旧消息之后，这样两次压缩之间，每次请求都是下一次请求的前缀，可以用作缓存。
+- [Antigravity CLI](../dot_gemini/antigravity-cli/private_hooks.ts.tmpl) 在每轮开始时发送证据提醒，在 checkpoint 之后的第一次 `PreInvocation` 发送两种提醒。自动压缩和 `/compact <task>` 可能在 hook 运行之后才写 checkpoint，所以第一次回复可能早于提醒。
 
 改用新适配器后，chezmoi 不会自动删掉已退役的 `~/.claude/hooks/post-compact-reminder.sh`、`~/.codex/managed-hooks/compaction-reminder`、`~/.codex/managed-hooks/contextual-markdown-links` 和 `~/.pi/agent/extensions/compaction-reminder.ts`。等新注册生效后清理这些文件；Pi 的旧扩展还在时会重复交付压缩提醒。
 
@@ -273,7 +282,7 @@ wrapper 通过 DevTools 端口在 [agent 浏览器](#agent-浏览器)的后台�
 
 脚本只在运行时才需要的私有值，可以在那时从 [Maskey](#凭据) 读取，这样新 Mac 不用提示输入，前提是脚本在 Homebrew 安装脚本装好 Maskey 之后运行。模板渲染的值仍然靠提示输入：`chezmoi init` 在 Maskey 安装之前就渲染 `.chezmoi.toml.tmpl`，而且让模板读取 Maskey 会让每次 `chezmoi diff`、`status` 和 `apply` 都依赖 Keychain。
 
-[`.chezmoi.toml.tmpl`](../.chezmoi.toml.tmpl) 引入上游配置模板的副本，`init` 时提示输入账号相关的值。本机没有 Tailscale，所以它把 `tailnetDomain` 换成常量 `tailnet.invalid`，不提示输入：上游的 sandbox 允许列表要渲染 `*.<tailnetDomain>`，Pi 的 sandbox 要求 `*.` 后面至少有两段域名。以后有 tailnet 时，去掉这处替换。
+[`.chezmoi.toml.tmpl`](../.chezmoi.toml.tmpl) 引入上游配置模板的副本，`init` 时提示输入账号相关的值。本机没有 Tailscale，所以它把 `tailnet.dnsName` 换成常量 `tailnet.invalid`，不提示输入：上游的 sandbox 允许列表要渲染 `*.<tailnet.dnsName>`，Pi 的 sandbox 要求 `*.` 后面至少有两段域名。以后有 tailnet 时，去掉这处替换。
 
 GPG 私钥留在 YubiKey 上，[初始化](#初始化)只导入公钥。`.chezmoi.toml.tmpl` 把上游的收件人换成本机的 key；上游的加密文件本仓库解不开，所以都是 `skip`。
 
@@ -321,6 +330,6 @@ typesafe/TYPESAFE_API_KEY
 - `context7`：所有 Context7 的使用都经过 [Context7 skill](../dot_agents/skills/context7/SKILL.md)，它在 `mk run --store icloud context7` 里运行 `ctx7`，`CONTEXT7_API_KEY` 只到达这个子进程。这个 namespace 还可以有一个可选的 `CONTEXT7_BASE_URL`，默认没有；它指向一个转发官方 `/api/v2` 查询 API 的可信反向代理，结尾不带斜杠，同时要把这个主机加进共享的 [sandbox 允许列表](../.claude/rules/claude-code-settings.md#sandbox)。改 Context7 的配置后，通过 skill 运行一次 resolve 和 query 来验证。
 - `git`：[Git 配置脚本](../.chezmoiscripts/run_onchange_after_setup-gitconfig.sh.tmpl)用 `mk run` 把 `GITLAB_USER_EMAIL` 和 `GITLAB_USER_NAME` 写进 `gitlab.config`，作为 [GitLab 身份](#git-身份和签名)。
 - `glab`：[glab 设置脚本](../.chezmoiscripts/run_onchange_after_setup-glab.sh.tmpl)在 `mk run` 下的命令里，把私有 GitLab 的 OAuth application ID `GITLAB_CLIENT_ID` 和用逗号分隔的 container registry 域名 `GLAB_CONTAINER_REGISTRY_DOMAINS` 写进 glab 的配置；变量名就是 glab 自己读的名字。
-- `npm`：[npm registry 设置脚本](../.chezmoiscripts/run_after_setup-npm-registry.sh.tmpl)把 `NPM_PRIVATE_SCOPES` 里用逗号分隔的每个 scope 指向 `private.npmHost` 提示输入的 registry 主机，写进 `~/.npmrc`；这个 registry 拒绝保存的 token 时，通过浏览器重新登录。从列表里删掉的 scope 仍留在 `~/.npmrc` 里，要运行 `npm config delete <scope>:registry` 才会删掉。
+- `npm`：[npm registry 设置脚本](../.chezmoiscripts/run_after_setup-npm-registry.sh.tmpl)把 `NPM_PRIVATE_SCOPES` 里用逗号分隔的每个 scope 指向 `private.npm.registry` 提示输入的 registry，写进 `~/.npmrc`；这个 registry 拒绝保存的 token 时，通过浏览器重新登录。从列表里删掉的 scope 仍留在 `~/.npmrc` 里，要运行 `npm config delete <scope>:registry` 才会删掉。
 - `pi` 和 `typesafe`：[Pi 模型配置](../private_dot_pi/private_agent/private_models.json.tmpl)用 `mk get` 从 `pi` namespace 读取 `ANTHROPIC_API_KEY` 和 `RC_GATEWAY_API_KEY`，从 `typesafe` namespace 读取 `TYPESAFE_API_KEY`。
-- `slack`：[`~/.local/bin/slackcli`](../dot_local/bin/executable_slackcli.tmpl) 挡在 Homebrew 的 `slackcli` 前面，在 `mk run --store icloud slack/SLACKCLI_TOKEN` 下运行它，所以 agent 和 ops skill 直接调用 `slackcli`，每台 Mac 共用一个 Slack user token。Slack 拒绝这个 token 时，wrapper 通过 `private.rcGatewayBaseUrl` 提示输入的 gateway 上的 Slack OAuth bridge 申请新 token：在 agent 浏览器的后台标签页里批准 Slack 的授权页，把 token 写进这个条目，再把命令重跑一次。那个浏览器里只有 Slack 或 gateway 的登录要交给 agent 处理。条目不存在时 wrapper 不会申请，所以新 Mac 要先写入一个值，无效的占位值也可以，第一次运行时会换成新 token。
+- `slack`：[`~/.local/bin/slackcli`](../dot_local/bin/executable_slackcli.tmpl) 挡在 Homebrew 的 `slackcli` 前面，在 `mk run --store icloud slack/SLACKCLI_TOKEN` 下运行它，所以 agent 和 ops skill 直接调用 `slackcli`，每台 Mac 共用一个 Slack user token。Slack 拒绝这个 token 时，wrapper 通过 `private.rcGateway.baseUrl` 提示输入的 gateway 上的 Slack OAuth bridge 申请新 token：在 agent 浏览器的后台标签页里批准 Slack 的授权页，把 token 写进这个条目，再把命令重跑一次。那个浏览器里只有 Slack 或 gateway 的登录要交给 agent 处理。条目不存在时 wrapper 不会申请，所以新 Mac 要先写入一个值，无效的占位值也可以，第一次运行时会换成新 token。
