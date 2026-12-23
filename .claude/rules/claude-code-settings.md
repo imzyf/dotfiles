@@ -26,7 +26,7 @@ paths:
 
 只有 `model` 是 seed，因为 `/model` 经常改它，每次 apply 都恢复会抵消这种用法。在 `/model` 里选 Default 会删除这个 key，于是 `chezmoi status` 报告 `settings.json` 有变化，下一次 apply 又写回 `opus`；这是预期的 drift，不用报告，因为 `opus` 和 Default 解析到同一个模型。seed 写 `opus` 别名而不是 model ID：seed 只写一次，写 ID 会让每台机器停在第一次 apply 时的那一代模型。能在 Claude Code 里修改不代表这个 key 是 seed：`permissions` 通过 `/permissions` 修改，仍然托管，所以这类改动要固定到设置片段里。
 
-不声明任何 effort 设置。`/effort` 把每个模型的级别存在 `modelSettings` 下，托管这个子树会在每次 apply 时清掉它们；Opus 5.5 忽略顶层的 `effortLevel`，所以它也不能当 seed，新机器从 `medium` 开始，直到 `/effort` 保存一个级别。`CLAUDE_CODE_EFFORT_LEVEL` 会覆盖每个 session，并让 `/effort` 报告改动没有生效。
+不声明任何 effort 设置。`/effort` 把每个模型的级别存在 `modelSettings` 下，托管这个子树会在每次 apply 时清掉它们；较新的模型又忽略用户设置里顶层的 `effortLevel`，所以两者都不能用来给一个级别做 seed。`CLAUDE_CODE_EFFORT_LEVEL` 会覆盖每个 session，并让 `/effort` 报告改动没有生效。
 
 [`managed-settings.json`](../../.chezmoitemplates/claude/managed-settings.json) 只放每个 session 都必须遵守的 key，包括用 `--setting-sources project,local` 启动、跳过用户设置的运行：没有 `disableDeepLinkRegistration` 的交互式 session 会重新创建 `claude-cli://` URL handler app，没有隐私变量的 session 会上报遥测。harness 或 `--settings` 需要能改的 key 不要放进去，因为更低的层级覆盖不了 managed key，而且只有 sudo 能改这个文件；它里面的 key 也不要再写进用户设置片段。只要有 managed settings 文件，Claude Code 就会把内置的 `cc-plugin-sec-default@builtin` 放在最外层，除非设置了 managed 的 `prependPlugins`；这个插件会让每个经典 hook 事件先经过它，再到用户安装的插件，而 preallow 只能从这些事件得知权限模式，所以在它被放在最外层的 session 里，preallow 什么都判断不了。空的 `prependPlugins` 列表让它不被放进去，因为这个文件不含需要它保护的组织策略。[设置脚本](../../.chezmoiscripts/run_onchange_after_setup-claude-managed-settings.sh.tmpl)把它装成 root 所有的 `/Library/Application Support/ClaudeCode/managed-settings.json`，需要 sudo，所以要在交互式终端里 apply。managed 来源按先到先得：如果订阅账号哪天收到服务端下发的 managed settings，它们会替换这个文件，`env` 这类跨来源的 key 除外，所以要确认 `/status` 在两种 launcher 模式下都列出 `Enterprise managed settings (file)`。
 
@@ -120,7 +120,7 @@ auto-dream 按用户的决定在不开遥测的情况下打开。`claude` launch
 
 ## 模型、上下文和 statusline
 
-- 别名变量固定具体的 model ID：gateway 模式用的 Vertex 上，内置表把 `sonnet` 和 `haiku` 映射到 4.5 的模型，而且 gateway 的放行规则按精确 ID 匹配。固定 ID 也让升级不会移动别名，所以新一代模型发布时要重新核对。不要加 `[1m]`：固定的模型原生就是 1M。委派调用的地方只接受不带版本的别名，所以 model ID 只写在这些变量里。本地覆盖层先把 `ANTHROPIC_DEFAULT_OPUS_MODEL` 和 `ANTHROPIC_DEFAULT_SONNET_MODEL` 覆盖为 `claude-opus-5-6` 和 `claude-sonnet-5-6`，等上游副本同步更新后再删掉这条覆盖。
+- 别名变量固定具体的 model ID：Claude Code 内置的别名目标因 provider 而异，还会随升级移动，而 gateway 只提供它放行的那些精确 ID。两种 launcher 模式读的是同一组固定值，所以在 gateway 提供新模型时才移动它，不是在 Claude Code 或订阅提供时。委派调用的地方只接受不带版本的别名，所以 model ID 只写在这些变量里。
 - `modelPicker` 按用户的决定让 `/model` 只列 `opus`、`sonnet`、`haiku`、`fable` 四个别名，每个别名解析到上面变量固定的版本，内置的其他版本都不列。行的 `model` 写别名：在 picker 里选中一行会把它存进 `settings.json` 的 `model`，存 ID 会让机器停在当时的版本。别名行没有 label 时只显示 `opus` 和 `Custom model (opus)`，所以覆盖层从固定的 ID 生成 `Opus 5.6` 这样的 label，description 写 ID。`replaceBuiltInOptions` 去不掉 **Default** 行和当前 session 正在用的模型那一行。它只改 picker 显示什么，`--model` 和 `/model <id>` 仍然能选别的模型；要真正限制，得用 `availableModels`。Claude Code 只从 user、`--settings` 和 managed 设置读这个 key，项目设置里写了也不生效。
 - `CLAUDE_CODE_AUTO_COMPACT_WINDOW` 把所有模型的压缩窗口设为 350K，在每周限额和压缩次数之间取舍：上游对 Opus 5.5 历史用量做的一次成本回放里，1M 的成本是 400K 的 1.2 倍，400K 以下每降 50K 大约省 3%，而压缩次数增长得更快。如果压缩明显影响长任务，或者每周限额不再是瓶颈，就调高。按用户的决定用这个变量而不用 `autoCompactWindow` 设置，因为这里从不按模型或在会话中途调整窗口：变量优先于所有 `autoCompactWindow` 设置，所以 `/autocompact` 和 `/config` 改不了窗口，Claude Code 提示改用它自带的 auto window 时也不会出现。Bash tool 启动的进程会继承这个变量，所以用另一个配置目录嵌套运行的 `claude` 也在 350K 压缩，除非它 unset 这个变量；加载这份设置的运行无论如何都从设置里拿到它。
 - 用 `claude -p --output-format json` 里的 `modelUsage[].contextWindow` 或 statusline 的 `context_window.context_window_size` 测量上下文窗口；压缩窗口和模型选择器里的 1M 标签都不代表它。`dot_claude/scripts/executable_statusline.sh` 只从这个变量读取压缩窗口；窗口改回用设置配置时，要更新并测试它。
