@@ -39,6 +39,8 @@ Fix the root cause and direct dependents within authority. If that conflicts wit
 
 一个任务的临时文件放在同一个 `mktemp -d` 目录下，之后要用的路径打印出来。任务不再需要时，删掉自己创建的东西：记下的临时路径，绝不按通配符或前缀匹配删除；浏览器标签页、窗口和标签页分组；以及自己启动的进程或服务。删除更早的上下文或另一个 agent 创建的临时文件之前，重新核对它的记录，比如交接清单，并确认没有还在运行的 job 在用它。交付物和等着用户处理的东西保留。worktree 放在 checkout 之外的 `~/Code/worktrees`，临时的就直接用 `mktemp -d` 创建的目录本身。
 
+用户需要看到图片才能判断时，不等用户要求就给用户看。Claude Code 在主对话里用 `Read` 读取图片，并说明图片就显示在这里，Rex 会在记录里画出缩略图；Claude Code 要打开其他文件时，只在最新的 `rex-client` 行指向另一台电脑时运行 `rex open`，指向本机时 Rex 拒绝本地文件，让用户运行 `! open <path>`。Codex 在回复里用 `![alt](/absolute/path.png)` 嵌入图片，因为用 `view_image` 打开的图片折叠在工具调用里。
+
 ## Delegation
 
 `claude` launcher 用保存的订阅或 gateway 模式，除非第一个参数是 `--subscription` 或 `--gateway`；知道任务要走哪条路由时，传其中一个。
