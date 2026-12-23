@@ -25,7 +25,7 @@ xcode-select --install
 - 用和其他 Mac 相同的 Apple 账号打开 iCloud 钥匙串，等 Maskey 的条目同步过来。
 - 在系统设置 > 隐私与安全性里给 Terminal.app 完全磁盘访问权限。终端没有这个权限时，[通知设置](CONCEPTS.md#配置归属)会停下并给出要授权的 app。以后运行 apply 的终端也要给同样的权限。
 
-下面两条命令都会应用我的完整配置。安装 fork 时，把 `imzyf` 换成[你的 `owner/repo`](https://www.chezmoi.io/reference/commands/init/)。安装期间守在终端前，要输入私有设置、响应 `sudo` 和 YubiKey 提示、接受 `twg` 安装程序的条款，并完成浏览器里的 GitLab 登录。
+下面两条命令都会应用我的完整配置。安装 fork 时，把 `imzyf` 换成[你的 `owner/repo`](https://www.chezmoi.io/reference/commands/init/)。安装期间守在终端前，要输入私有设置、响应 `sudo` 和 YubiKey 提示、接受 `twg` 安装程序的条款，并完成浏览器里的 GitLab 登录。事先备好私有设置提示的回答：chezmoi 只把它们存在 `~/.config/chezmoi/chezmoi.toml` 里，换机时从另一台 Mac 的这个文件里抄。
 
 已经装好 chezmoi 时，直接用它。
 

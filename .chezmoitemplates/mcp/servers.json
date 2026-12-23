@@ -1,5 +1,2 @@
-{{- $servers := includeTemplate "mcp/upstream.servers.json" . | fromJson -}}
-{{- /* 本地不启用 superlogical MCP server。上游已经没有这个 server 时报错。 */ -}}
-{{- if not (hasKey $servers "superlogical") }}{{ fail "mcp/upstream.servers.json no longer has the superlogical server; update the override in mcp/servers.json" }}{{ end -}}
-{{- $_ := unset $servers "superlogical" -}}
-{{ toPrettyJson $servers }}
+{{- /* 目前没有本地改动，原样输出上游的 MCP server 列表。 */ -}}
+{{ includeTemplate "mcp/upstream.servers.json" . | fromJson | toPrettyJson }}

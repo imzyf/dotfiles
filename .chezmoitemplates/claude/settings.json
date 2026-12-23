@@ -4,10 +4,6 @@
 {{- if or (not $sandbox) (not (hasKey $sandbox "excludedCommands")) (not (hasKey (dig "filesystem" dict $sandbox) "allowWrite")) }}{{ fail "claude/upstream.settings.json changed sandbox.excludedCommands or sandbox.filesystem.allowWrite; update the override in claude/settings.json" }}{{ end -}}
 {{- $_ := set $sandbox "excludedCommands" (append $sandbox.excludedCommands "board:*") -}}
 {{- $_ = set $sandbox.filesystem "allowWrite" (append $sandbox.filesystem.allowWrite "~/Projects/saas/one.noindex") -}}
-{{- /* 本地不启用 superlogical MCP server，去掉它的工具权限。上游已经没有这条权限时报错。 */ -}}
-{{- $allow := dig "permissions" "allow" list $settings -}}
-{{- if not (has "mcp__superlogical__*" $allow) }}{{ fail "claude/upstream.settings.json no longer allows mcp__superlogical__*; update the override in claude/settings.json" }}{{ end -}}
-{{- $_ = set $settings.permissions "allow" (without $allow "mcp__superlogical__*") -}}
 {{- /* 本机先将 Opus 和 Sonnet 切到 5.6；上游更新这两个固定值后报错，提醒删掉这里的覆盖。 */ -}}
 {{- if or (ne (dig "env" "ANTHROPIC_DEFAULT_OPUS_MODEL" "" $settings) "claude-opus-5-5") (ne (dig "env" "ANTHROPIC_DEFAULT_SONNET_MODEL" "" $settings) "claude-sonnet-5-5") }}{{ fail "claude/upstream.settings.json changed ANTHROPIC_DEFAULT_OPUS_MODEL or ANTHROPIC_DEFAULT_SONNET_MODEL; update the override in claude/settings.json" }}{{ end -}}
 {{- $_ = set $settings.env "ANTHROPIC_DEFAULT_OPUS_MODEL" "claude-opus-5-6" -}}
