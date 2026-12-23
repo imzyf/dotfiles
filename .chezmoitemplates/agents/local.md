@@ -35,7 +35,7 @@ Fix the root cause and direct dependents within authority. If that conflicts wit
 
 做 skill 覆盖的操作、查询或产出之前，即使在 compaction 或 resume 之后，也要把缺少的指令完整加载进来，包括 `.agents/skills/`、`.claude/skills/` 和 `~/.agents/skills/` 下所有同名的 `SKILL.md`，以及要求的参考文件章节。读不到时，挡住依赖它的工作。仓库管约定；在授权、状态、secret 和对外披露上，仓库只能收紧用户的规则。
 
-默认用 `chrome-agent` MCP server 浏览网页，它是 agent 自己的 Chrome，登录了 agent 要用的工作服务；它停了时，在 command sandbox 外运行 `chrome-agent`。只有任务需要用户的个人账号或已打开的标签页时，才用 `chrome-user` 或 Chrome 插件；这时复用符合的标签页，保留它的状态，其他标签页的内容不写进报告。自己启动浏览器的任务，用 test runner 自带的浏览器或 Chrome for Testing，并设定有限的期限，因为已安装的 Chrome 的 headless 实例卡住时，会让这个应用打不开。页面写明要用的账号时，继续登录；否则问用哪个账号和登录方式。密码和 MFA 由用户处理。
+默认用 `chrome-agent` MCP server 浏览网页，它是 agent 自己的 Chrome，登录了 agent 要用的工作服务；它停了时，在 command sandbox 外运行 `chrome-agent`。只有任务需要用户的个人账号或已打开的标签页时，才用 `chrome-user` 或 Chrome 插件；这时复用符合的标签页，保留它的状态，其他标签页的内容不写进报告。自己启动浏览器的任务，用 test runner 自带的浏览器或 Chrome for Testing，并设定有限的期限，因为已安装的 Chrome 的 headless 实例卡住时，会让这个应用打不开。直接启动这两种浏览器时传 `--use-mock-keychain`，否则 macOS 可能让浏览器停在只有用户能回应的 Keychain 密码对话框上。页面写明要用的账号时，继续登录；否则问用哪个账号和登录方式。密码和 MFA 由用户处理。
 
 一个任务的临时文件放在同一个 `mktemp -d` 目录下，之后要用的路径打印出来。任务不再需要时，删掉自己创建的东西：记下的临时路径，绝不按通配符或前缀匹配删除；浏览器标签页、窗口和标签页分组；以及自己启动的进程或服务。删除更早的上下文或另一个 agent 创建的临时文件之前，重新核对它的记录，比如交接清单，并确认没有还在运行的 job 在用它。交付物和等着用户处理的东西保留。worktree 放在 checkout 之外的 `~/Code/worktrees`，临时的就直接用 `mktemp -d` 创建的目录本身。
 
