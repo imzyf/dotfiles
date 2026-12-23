@@ -8,4 +8,17 @@
 {{- $allow := dig "permissions" "allow" list $settings -}}
 {{- if not (has "mcp__superlogical__*" $allow) }}{{ fail "claude/upstream.settings.json no longer allows mcp__superlogical__*; update the override in claude/settings.json" }}{{ end -}}
 {{- $_ = set $settings.permissions "allow" (without $allow "mcp__superlogical__*") -}}
+{{- /* 本机先将 Opus 和 Sonnet 切到 5.6；上游更新这两个固定值后报错，提醒删掉这里的覆盖。 */ -}}
+{{- if or (ne (dig "env" "ANTHROPIC_DEFAULT_OPUS_MODEL" "" $settings) "claude-opus-5-5") (ne (dig "env" "ANTHROPIC_DEFAULT_SONNET_MODEL" "" $settings) "claude-sonnet-5-5") }}{{ fail "claude/upstream.settings.json changed ANTHROPIC_DEFAULT_OPUS_MODEL or ANTHROPIC_DEFAULT_SONNET_MODEL; update the override in claude/settings.json" }}{{ end -}}
+{{- $_ = set $settings.env "ANTHROPIC_DEFAULT_OPUS_MODEL" "claude-opus-5-6" -}}
+{{- $_ = set $settings.env "ANTHROPIC_DEFAULT_SONNET_MODEL" "claude-sonnet-5-6" -}}
+{{- /* /model 只列 Opus、Sonnet、Haiku、Fable 各一行。model 写别名而不是 model ID：选中一行会把 model 存进 settings.json，存 ID 会让机器停在当时的版本。label 和 description 从 env 里固定的 ANTHROPIC_DEFAULT_*_MODEL 生成，例如 claude-opus-5-6 显示为 Opus 5.6；固定的值不是 claude-<family>-<version> 的形式时报错。 */ -}}
+{{- $pickerOptions := list -}}
+{{- range $alias := list "opus" "sonnet" "haiku" "fable" -}}
+{{-   $id := dig "env" (printf "ANTHROPIC_DEFAULT_%s_MODEL" (upper $alias)) "" $settings -}}
+{{-   if not (regexMatch "^claude-[a-z]+-[0-9]+(-[0-9]+)?$" $id) }}{{ fail (printf "claude/upstream.settings.json pins %s as %q; update the modelPicker override in claude/settings.json" $alias $id) }}{{ end -}}
+{{-   $parts := splitList "-" (trimPrefix "claude-" $id) -}}
+{{-   $pickerOptions = append $pickerOptions (dict "model" $alias "label" (printf "%s %s" (title (first $parts)) (join "." (rest $parts))) "description" $id) -}}
+{{- end -}}
+{{- $_ = set $settings "modelPicker" (dict "replaceBuiltInOptions" true "options" $pickerOptions) -}}
 {{ toPrettyJson $settings }}
