@@ -27,12 +27,12 @@ LaunchAgent 在登录时和之后定期启动缺失的 daemon，并替换还在�
 按一个工具能等多久新版本，选择它的安装和更新方式。
 
 - Coding agent 跟随最新版本。Claude Code 和 Pi 由厂商安装程序安装。Claude Code 自己更新。unattended job 分别更新 Pi 和它的扩展，并升级 [`Brewfile`](../Brewfile) 里的 `antigravity-cli` 和官方的 `codex` cask。`antigravity-cli` cask 关掉了 `agy` 的自动更新。
-- `Brewfile` 安装 `ctx7`、`oracle`（来自 `steipete/tap`）和 `ops` skill 用到的服务 CLI，`twg` 除外。`twg` 由 agent 安装程序安装，由 unattended job 升级。Claude Code 的 sandbox 写不了 gh 的 extension 目录，所以 [setup 脚本](../.chezmoiscripts/run_onchange_after_install-gh-extensions.sh)在 apply 时安装 gh extension。安装可以早于[后台升级需要的 gh 登录](SETUP.md#装完之后)。
+- `Brewfile` 安装 `ctx7` 和 `ops` skill 用到的服务 CLI，`twg` 除外。`twg` 由 agent 安装程序安装，由 unattended job 升级。Claude Code 的 sandbox 写不了 gh 的 extension 目录，所以 [setup 脚本](../.chezmoiscripts/run_onchange_after_install-gh-extensions.sh)在 apply 时安装 gh extension。安装可以早于[后台升级需要的 gh 登录](SETUP.md#装完之后)。
 - 后台开发工具的版本固定在 `.github/dev-tools`，随上游工单更新。
 - proto 管理 Node.js、Bun、pnpm 和 Go，rustup 管理 Rust。本仓库不给这些运行时固定版本，也不设等待期。proto 的 shim 要排在 Homebrew 前面，这样 CLI 依赖拉入的 Homebrew Node.js 和本地 `Brewfile` 装的 Homebrew `go` 不会覆盖项目选定的版本。
 - GUI 和日常 app 是 `Brewfile` 里的 cask。本机不用 mas 安装软件，本地覆盖层去掉上游的 `mas` formula 和所有 `mas` 条目。
 
-上游的 `Brewfile` 映射到 [`upstream.Brewfile`](../.chezmoitemplates/homebrew/upstream.Brewfile) 副本。`brew bundle` 直接读取源目录里的 [`Brewfile`](../Brewfile)，不经过 chezmoi 渲染，所以本地覆盖层用 Brewfile 本身的 Ruby 写：先执行副本，去掉本机不用的 app 和服务 CLI，例如 Resend 和 Inngest 的 CLI，再加上自己的 app 和 PHP、Composer 等开发工具。副本里没有要去掉的条目时，`brew bundle` 报错。这个覆盖层只能叫 `Brewfile`，规则用 `= Brewfile` 写明它。上游的安装脚本只嵌入本地 `Brewfile` 的 hash，副本更新时不会重跑，所以它也映射到[副本](../.chezmoitemplates/chezmoi/upstream.run_onchange_before_install-brew-packages.sh.tmpl)，本地的[安装脚本](../.chezmoiscripts/run_onchange_before_install-brew-packages.sh.tmpl)引入这个副本，再嵌入 `upstream.Brewfile` 的 hash。
+上游的 `Brewfile` 映射到 [`upstream.Brewfile`](../.chezmoitemplates/homebrew/upstream.Brewfile) 副本。`brew bundle` 直接读取源目录里的 [`Brewfile`](../Brewfile)，不经过 chezmoi 渲染，所以本地覆盖层用 Brewfile 本身的 Ruby 写：先执行副本，去掉本机不用的 app 和服务 CLI，例如 Resend 和 Inngest 的 CLI，再加上自己的 app 和 PHP、Composer 等开发工具。副本里没有要去掉的条目时，`brew bundle` 报错。这个覆盖层只能叫 `Brewfile`，规则用 `= Brewfile` 写明它。上游的安装脚本只嵌入本地 `Brewfile` 的 hash，副本更新时不会重跑，所以它也映射到[副本](../.chezmoitemplates/chezmoi/upstream.run_onchange_before_install-brew-packages.sh.tmpl)，本地的[安装脚本](../.chezmoiscripts/run_onchange_before_install-brew-packages.sh.tmpl)引入这个副本，再嵌入 `upstream.Brewfile` 的 hash。本机不用 mas，覆盖层也去掉了用于切换 App Store 区域的代码，保留安装失败后的重试。
 
 Brewfile 安装脚本运行 [`brew bundle --no-upgrade`](https://docs.brew.sh/Manpage#bundle-subcommand)。升级交给 [unattended job](../private_Library/private_LaunchAgents/com.liby.unattended-upgrades.plist.tmpl)，它也会在登录或重新加载时运行。[注册脚本](../.chezmoiscripts/run_onchange_after_setup-unattended-upgrades.sh.tmpl)嵌入 LaunchAgent 和它的 [helper](../private_Library/private_Application%20Support/com.liby.unattended-upgrades/executable_unattended-upgrades) 的 hash，改其中任何一个都会重新加载 job；只改 `Brewfile` 不会。helper 有自己的可执行路径，这样登录项能用它的名字称呼这个 job。App Store 的更新偏好留在本机。helper 还运行其他工具的更新、定期清理包缓存和升级后的维护，所以这个 job 做的不只是 Homebrew 升级。
 
@@ -52,7 +52,7 @@ npm、uv、pnpm（[`config.yaml`](../private_Library/private_Preferences/pnpm/co
 
 mbx 是本机的 Cargo 构建缓存：[`dot_zshenv`](../dot_zshenv) 把它的 Cargo shim 放在 `~/.cargo/bin` 前面，项目和 agent 不需要另外的 mbx 步骤。rustup 默认保持 stable，需要 nightly 的项目固定一个带日期的 nightly，因为后台 job 每天都会推进不带日期的 nightly，让它缓存的输出失效。缓存放在 `~/Code/.mbx`，和代码 checkout 在同一个卷上，移动和 clone 都便宜；保持 Cargo 默认的 target 位置，让输出进入 [mbx 管理的 target 生命周期](https://mr-boxington.jdx.dev/managed-targets)。在已有机器上移动[缓存目录](https://mr-boxington.jdx.dev/configuration)要显式迁移，否则旧缓存会落在回收范围之外。怀疑构建输出有问题时，在新的 target 目录里用 `MBX_VERIFY=1` 运行 [mbx 校验](https://mr-boxington.jdx.dev/troubleshooting)，让 Cargo 真的编译要检查的单元。
 
-上游的 `.chezmoiexternal.toml` 把 zsh 插件和 rime-ice 的压缩包固定在指定 commit，[Rex 插件](#rex-集成)的 Git 仓库则跟踪 `main`，不固定版本。上游用 Squirrel 运行 rime-ice，本机用微信输入法，所以 Rime 的配置和部署脚本按 `skip` 处理。`.chezmoiexternal.toml` 映射到 [`upstream.chezmoiexternal.toml`](../.chezmoitemplates/chezmoi/upstream.chezmoiexternal.toml) 副本，本地 [`.chezmoiexternal.toml.tmpl`](../.chezmoiexternal.toml.tmpl) 解析副本，删掉 `Library/Rime` 条目后输出其余的 external，副本里没有这个条目时用 `fail` 报错。
+上游的 `.chezmoiexternal.toml` 把 zsh 插件和 rime-ice 的压缩包固定在指定 commit，[Rex 插件](#rex-集成)的 Git 仓库则跟踪 `main`，不固定版本。上游用 Squirrel 运行 rime-ice，本机用微信输入法，所以 Rime 的配置和部署脚本按 `skip` 处理。`.chezmoiexternal.toml` 映射到 [`upstream.chezmoiexternal.toml`](../.chezmoitemplates/chezmoi/upstream.chezmoiexternal.toml) 副本，本地 [`.chezmoiexternal.toml.tmpl`](../.chezmoiexternal.toml.tmpl) 解析副本，删掉 `Library/Rime` 及其下单独声明的语法文件和模型后输出其余的 external，副本里没有这个条目时用 `fail` 报错。
 
 ## 仓库校验
 
@@ -68,7 +68,11 @@ JSON 和 TOML modifier 在解析后的值已经一致时原样输出输入，所
 
 源文件管理可移植、长期的偏好，包括操作习惯，前提是它们应该在多台机器间保持一致。和默认值相同的便利设置不写出来，除非显式值用来守住仓库边界，或者抵消观察到的回写漂移。生成的运行时状态、机器特定的路径和在别处同步的设置，留给它们自己的系统。
 
-[macOS 设置脚本](../.chezmoiscripts/run_onchange_after_setup-macos-defaults.sh.tmpl)管理 Apple 自带的界面和电源偏好。它是覆盖层：去掉上游的一周从周一开始、输入法标记、第三方输入法列表、三指手势、Dock 的自动隐藏、app 列表和左下触发角、部分系统快捷键，再写入本机的区域、文件扩展名、功能键、触控板轻点、Dock 的最小化效果、图标跳动和图标大小、右上触发角、`.DS_Store`、Finder 的路径栏和状态栏、模拟表盘的菜单栏时钟；继承和去掉了哪些设置，列在脚本开头的注释里。首选语言用整个数组写入，手动添加的语言在重跑后不会保留；语言、区域和外观在下次登录时生效，不在当前会话生效。[app 设置脚本](../.chezmoiscripts/run_onchange_after_setup-apps.sh.tmpl)管理用 `defaults` 写入的第三方偏好，并通过 System Events 注册登录项，System Events 写的是登录项数据库，不是某个偏好域。它是覆盖层：去掉本机没装的 Bob、Input Source Pro 和 Xnip，以及 Itsycal 的一周从周一开始，再写入本机 Itsycal 的日程天数、时钟格式、图标里的月份、尺寸和主题；继承和去掉了哪些设置，列在脚本开头的注释里。
+[macOS 设置脚本](../.chezmoiscripts/run_onchange_after_setup-macos-defaults.sh.tmpl)管理 Apple 自带的界面和电源偏好。它是覆盖层：去掉上游的一周从周一开始、输入法标记、第三方输入法列表、三指手势、Dock 的自动隐藏、app 列表和左下触发角、部分系统快捷键，再写入本机的区域、文件扩展名、功能键、触控板轻点、Dock 的最小化效果、图标跳动和图标大小、右上触发角、`.DS_Store`、Finder 的路径栏和状态栏、模拟表盘的菜单栏时钟；继承和去掉了哪些设置，列在脚本开头的注释里。首选语言用整个数组写入，手动添加的语言在重跑后不会保留；语言、区域和外观在下次登录时生效，不在当前会话生效。
+
+[app 设置脚本](../.chezmoiscripts/run_onchange_after_setup-apps.sh.tmpl)只为 Itsycal 写入偏好，保留本机的日程天数、时钟格式、图标月份、尺寸和主题，不设置每周的第一天。
+
+[登录项脚本](../.chezmoiscripts/run_onchange_after_setup-login-items.sh.tmpl)排除 Bob、Input Source Pro 和 Xnip。它先确认 Itsycal、Raycast、Surge 和 Rex 都已安装，再通过 System Events 补上缺少的登录项。单独改登录项不会重启 Itsycal。[默认应用检查](../.chezmoiscripts/run_after_check-default-apps.sh)只提示哪些文件类型需要在 Finder 里调整，不修改关联。
 
 [Finder 工具栏脚本](../.chezmoiscripts/run_onchange_after_setup-finder-toolbar.sh.tmpl)在 `~/Applications` 里构建 `Open in VS Code.app` 和 `Open in Rex.app`，并管理 Finder 工具栏的按钮列表。Finder 工具栏只能放 app，所以每个按钮都是一个 AppleScript 小程序，向 Finder 取要打开的路径，再交给 `open`：`Open in VS Code` 用 VS Code 打开选中的文件和文件夹，没有选中时打开最前面窗口的目录；`Open in Rex` 取第一个选中的文件夹，或者第一个选中的文件所在的目录，没有选中时取最前面窗口的目录，Rex 在 app 当前显示的 session 里以这个目录新开一个 tab。第一次点击某个按钮时，macOS 会询问是否允许它控制 Finder。脚本整个替换 `com.apple.finder` 里 `NSToolbar Configuration Browser` 的 `TB Item Identifiers` 和 `TB Item Plists`，工具栏的其他设置留给 Finder，所以在 Finder 里手动调整的按钮，下次脚本运行时会被覆盖。VS Code 和 Rex 都由 `Brewfile` 在 `before` 阶段安装，所以第一次 apply 就能构建两个按钮。
 
@@ -86,7 +90,7 @@ Claude Code 的 Bash 工具和 Pi 运行 Homebrew 的 bash，分别由 [`CLAUDE_
 
 ### Codex 配置
 
-[Codex modifier](../dot_codex/modify_private_config.toml) 把[源文件管理的设置](../.chezmoitemplates/codex/config.toml)覆盖到 [Codex 用户配置](https://developers.openai.com/codex/config-reference/)上。它整个替换 `plugins`、`permissions.development` 和源文件声明的每个 `mcp_servers` 表。设置了 `default_permissions` 时，它删除 `sandbox_mode` 和 `sandbox_workspace_write`，因为这两个旧选项可能覆盖 profile。
+[Codex modifier](../dot_codex/modify_private_config.toml) 把[源文件管理的设置](../.chezmoitemplates/codex/config.toml)覆盖到 [Codex 用户配置](https://developers.openai.com/codex/config-reference/)上。它整个替换 `plugins`、`permissions.development` 和源文件声明的每个 `mcp_servers` 表。未声明的插件只保留 `enabled = false`，避免 Desktop 启动时重新启用它们。模板已指定 `default_permissions`，所以每次都删除 `sandbox_mode` 和 `sandbox_workspace_write`，因为这两个旧选项可能覆盖 profile。
 
 过时的传输字段可能让整份配置失效。替换已声明的 server 时，只保留 Desktop 生成的 `node_repl.env` 和 `node_repl.env_vars`。Desktop 在 apply 之后还可能再写入它的运行时表。从源文件删掉整个 server 时，仍要[在本机清理](SETUP.md#更新已有的-mac)。
 
@@ -94,13 +98,13 @@ Claude Code 的 Bash 工具和 Pi 运行 Homebrew 的 bash，分别由 [`CLAUDE_
 
 内置的 `computer-use` 和 `unified-computer-use` 插件保持启用，后者提供 Desktop 的 `cua_repl`。不要写旧的 `mcp_servers.computer-use` 条目，因为它可能覆盖插件，并[和 Desktop 冲突](https://github.com/openai/codex/issues/24387#issuecomment-4531286877)。`code-review` 插件保持禁用，让 `gh` 和 `review` skill 一直是在 GitHub 上写 review 评论和合并 PR 的指定途径。
 
-Desktop 把已注册的偏好存在 `[desktop]` 下，迁移后删除它们的旧副本，所以已注册的偏好在 `config.toml` 里管理。上游还用 modifier 把一个片段里没有注册设置的 persisted atom 覆盖到 `~/.codex/.codex-global-state.json` 上；本仓库跳过这个片段和 modifier，整份文件归 Desktop。Desktop 会把一部分 persisted atom 移到按账号区分的 `electron-owner-atoms:<hash>` 下，key 里的 hash 由账号 ID 算出，模板写不到那里。片段声明了被移走的 atom 时，每次 apply 都会把它们写回旧位置，`chezmoi diff` 一直显示这个文件有差异，Desktop 迁移时还会用写回的值覆盖保存的选择（[liby/dotfiles#67](https://github.com/liby/dotfiles/issues/67)）。
+Desktop 把已注册的偏好存在 `[desktop]` 下，迁移后删除它们的旧副本，所以已注册的偏好在 `config.toml` 里管理。上游还用 modifier 把一个片段里没有注册设置的 persisted atom 覆盖到 `~/.codex/.codex-global-state.json` 上；本仓库跳过这个片段和 modifier，整份文件归 Desktop。Desktop 会把一部分 persisted atom 移到按账号区分的 `electron-owner-atoms:<hash>` 下，key 里的 hash 由账号 ID 算出，模板写不到那里。片段声明了被移走的 atom 时，每次 apply 都会把它们写回旧位置，`chezmoi diff` 一直显示这个文件有差异，Desktop 迁移时还会用写回的值覆盖保存的选择（[liby/dotfiles#67](https://github.com/liby/dotfiles/issues/67)）。本机关闭 Dot 通知，以免网页会话在 Mac 上重复提醒。推理强度选项由登录账号管理。
 
 `approval_policy = "on-request"`、`approvals_reviewer = "auto_review"` 和唯一的自定义 profile `default_permissions = "development"` 要一起保留。[`.chezmoitemplates/codex/requirements.toml`](../.chezmoitemplates/codex/requirements.toml) 约束这组值，因为 [Desktop 保存的 agent 模式会覆盖 `config.toml` 里的审批设置](https://github.com/openai/codex/issues/33552)。这个约束去掉了内置模式，包括 Full Access。修改这个文件后重启 Desktop，因为目前只验证过它在启动时生效。这个文件还注册 `~/.codex/managed-hooks` 里的 hook，其中 [`guard-bash`](../dot_codex/managed-hooks/executable_guard-bash) 是唯一的 `PreToolUse` Bash hook，把每个事件交给 [agent guard](#agent-guard)。[Codex requirements 脚本](../.chezmoiscripts/run_onchange_after_setup-codex-requirements.sh.tmpl)把它装成 root 所有的 `/etc/codex/requirements.toml`，需要 sudo，所以在交互式终端里 apply。
 
 `development` 文件系统 profile 独立存在，它的注释说明了写入列表的理由，以及为什么不拒绝任何读取：共享的禁读路径交给 [agent guard](#agent-guard)。其他写入，例如另一个 checkout 里 linked worktree 的共享 Git 目录，要经过批准的提权，在 sandbox 外运行命令。每个 workspace 根目录下精确列出的只读 `.git/config` 和 `.git/hooks`，和 Claude Code、Pi 拒绝写入的一致，但静态条目跟不到 linked worktree 的共享 Git 目录，所以在 profile 让它可写的地方，这个目录不受保护。profile 不复制各工具的缓存列表，也不放行宽泛的命令。文件系统权限不等于授权：凭据和环境文件什么时候可以改，由 [`local.md`](../.chezmoitemplates/agents/local.md) 的 Protected Inputs 决定，文件系统权限也不授权远程 Git 操作或涉及密钥的 chezmoi 操作。
 
-[`sandbox/excluded-commands.json`](../.chezmoitemplates/sandbox/excluded-commands.json) 为 Codex 渲染 `prefix_rule` 的 `allow` 条目，为 Pi 渲染 `excludedCommands`。匹配的命令在 sandbox 外执行，不经过提权审核或 auto review；只有 sandbox 会破坏这个命令的日常操作，例如列出进程或查询镜像仓库，且这个前缀覆盖的所有操作都适合不经审核运行时，才加入这份清单。`pgrep` 和指定的 Surge 诊断需要看到 sandbox 外的进程。`ps` 可能输出其他进程的环境变量，故不加入；Surge 的状态修改、配置档导出和 HTTP 探测也不加入。`docker` 作为整个程序也符合这个标准，因为共享 socket 列表里的 Docker socket 本来就让 sandbox 里的客户端能指挥 daemon 挂载并写入任意路径。Claude Code 的 `sandbox.excludedCommands` 仍受它自己的权限规则和分类器约束，所以不共用这份清单。
+[`sandbox/excluded-commands.json`](../.chezmoitemplates/sandbox/excluded-commands.json) 为 Codex 渲染 `prefix_rule` 的 `allow` 条目，为 Pi 渲染 `excludedCommands`。匹配的命令在 sandbox 外执行，不经过提权审核或 auto review；只有 sandbox 会破坏这个命令的日常操作，例如列出进程或查询镜像仓库，且这个前缀覆盖的所有操作都适合不经审核运行时，才加入这份清单。`ps`、`pgrep` 和指定的 Surge 诊断需要看到 sandbox 外的进程。agent-guard 拒绝会打印进程环境变量的 `ps` 调用。Surge 的状态修改、配置档导出和 HTTP 探测也不加入。`docker` 作为整个程序也符合这个标准，因为共享 socket 列表里的 Docker socket 本来就让 sandbox 里的客户端能指挥 daemon 挂载并写入任意路径。Claude Code 的 `sandbox.excludedCommands` 仍受它自己的权限规则和分类器约束，由同一模板按运行时单独生成。
 
 [Browser modifier](../dot_codex/browser/modify_config.toml) 把[它的模板](../.chezmoitemplates/codex/browser/config.toml)覆盖到 Desktop 在那里写入的 full-CDP 和上传允许列表上，有意给予无需确认的 full-CDP 控制，让 agent 的运行不需要有人在键盘前。保留 `~/.codex/plugins/cache/openai-bundled/browser` 作为唯一额外的只读路径，让可信 worker 能加载 Desktop 的 Browser 服务：没有它，Chrome 无法通过可信 RPC 的路径校验（[openai/codex#40254](https://github.com/openai/codex/issues/40254)），而 chezmoi 的 `private_`、`readonly_` 源文件和 `chmod` 都不能建立可信的权限根。只有在删除源文件规则、apply、完全重启 Desktop、确认实际权限表里已经没有这条规则，并且新任务第一次初始化 Chrome 就成功、之前没有尝试或重试之后，才删除这个例外。
 
@@ -108,7 +112,7 @@ Desktop 把已注册的偏好存在 `[desktop]` 下，迁移后删除它们的�
 
 Claude Code 报告为 sandbox violation 的附带网络请求，在 Codex 里可能让整条命令停下。工具自己的遥测、更新检查或平台探测，用它的开关在 [`dot_zshenv`](../dot_zshenv) 里关掉，从终端启动的每个 agent 都继承这个文件的设置。只有没有这种开关的请求，才按[准入规则](../.claude/rules/claude-code-settings.md#sandbox)考虑加进共享允许列表；一个主机因为别的请求被允许后，它的开关仍然保持设置。
 
-`cli_auth_credentials_store` 和 `mcp_oauth_credentials_store` 都明确设为 `keyring`，因为 `auto` 可能退回到明文文件。在另一台机器上启用前，先用不泄露凭据的状态检查确认这个存储里已有登录；agent 不迁移、不改写、不删除真实的凭据存储。
+`cli_auth_credentials_store` 和 `mcp_oauth_credentials_store` 都明确设为 `keyring`，因为 `auto` 可能退回到明文文件。CLI 和指令试验启动器都启用 `secret_auth_storage`，使用 Keychain 保护的加密文件。切换存储不会迁移凭据，用户可能需要重新登录并单独检查 MCP OAuth。agent 不迁移、不改写、不删除真实的凭据存储。
 
 `features.daemon_auto_start = false` 让每个 TUI 运行自己内嵌的 app server：共享 daemon 用启动它的那个终端的环境，运行所有连接上的 session 的 hook 和工具命令，所以 [Rex hook](#rex-集成) 会报告错误的 pane 或者不报告，工具命令里的 `REX_*` 指向别的 pane（[openai/codex#48500](https://github.com/openai/codex/issues/48500)）。已经在运行的 daemon，TUI 仍会连上它，停掉它会让连着的 TUI 离线。要停掉它，等它的 session 都不在工作，退出每个连着的 TUI 并记下它打印的 `codex resume <id>`，运行 `codex app-server daemon stop`，再在原来的 pane 里 resume 每个 session。
 
@@ -171,11 +175,9 @@ Pi 的 `npmCommand` 对整个 `@earendil-works/*` scope 免除 npm 的[发布时
 
 ### Antigravity CLI 配置
 
-每台 Mac 保留自己的模型和受信任目录。[设置 modifier](../dot_gemini/antigravity-cli/modify_private_settings.json) 管理[外观和用量指示器](../.chezmoitemplates/antigravity/settings.json)。[hooks modifier](../dot_gemini/config/modify_private_hooks.json) 只替换 `~/.gemini/config/hooks.json` 里的 `dotfiles`。桌面 app 和 IDE 共用这份注册表，所以 [CLI 适配器](../dot_gemini/antigravity-cli/private_hooks.ts.tmpl)跳过它们的 transcript。
+每台 Mac 保留自己的模型和受信任目录。[设置 modifier](../dot_gemini/antigravity-cli/modify_private_settings.json) 管理[全屏显示、工具细节、用量指示器和沙箱权限](../.chezmoitemplates/antigravity/settings.json)。[hooks modifier](../dot_gemini/config/modify_private_hooks.json) 只替换 `~/.gemini/config/hooks.json` 里的 `dotfiles`。桌面 app 和 IDE 共用这份注册表，所以 [CLI 适配器](../dot_gemini/antigravity-cli/private_hooks.ts)跳过它们的 transcript。
 
-### Oracle 配置
-
-[config modifier](../private_dot_oracle/modify_private_config.json) 把[模板](../.chezmoitemplates/oracle/config.json)里的 key 覆盖到 `~/.oracle/config.json` 上，其余 key 由各台机器自己维护；`browser.chatgptUrl` 留在本机，因为本仓库是公开的。模板让手动运行的 Oracle 使用和 [oracle skill](../dot_agents/skills/oracle/SKILL.md) 一样的 attach 和模型选择方式，用 `browser.remoteChrome` 连接 [agent 浏览器](#agent-浏览器)，并让浏览器留在后台、关掉通知，因为启动运行的 agent 会等待结果。
+[引导记录](../dot_gemini/antigravity-cli/cache/private_onboarding.json.tmpl)同时标记个人版和企业版已完成引导，也会跳过企业版首次启动的条款页。工作区写权限让账号检查超时后仍能写入当前项目。共享域名列表放行登录和模型查询需要的三个 Google API 主机。需要 Keychain 或 Unix socket 的命令有单独的沙箱例外。
 
 ## Rex 集成
 
@@ -191,13 +193,13 @@ Pi 的 `npmCommand` 对整个 `@earendil-works/*` scope 免除 npm 的[发布时
 
 Rexume 的安装程序需要 `~/Library/LaunchAgents` 的写权限。它的 daemon 继承运行 [`setup-rex`](../dot_local/bin/executable_setup-rex.tmpl) 的那个 pane 的 PATH，用它找到 `codex` 来发通知。
 
-[Claude 设置](../.chezmoitemplates/claude/settings.json)和 [Codex hooks](../dot_codex/hooks.json) 里 Rex 和 Rexume 的 hook 命令，要和它们的安装程序生成的完全一致。Rex 的 `UserPromptSubmit` 在每次提交提示时报告当前用的是哪个 Rex app。在 Codex 里，Rexume 要排在 Rex 后面。在已信任的 hook 前面插入新的 hook，Codex 会再次请求信任。
+[Claude 设置](../dot_claude/modify_private_settings.json)和 [Codex hooks](../dot_codex/modify_hooks.json) 都通过[共享模板](../.chezmoitemplates/agents/merge-rex-hooks.tmpl)保留 Rex 已安装的 hook，避免 apply 覆盖新版命令。Rexume 的命令仍按安装程序生成的形式管理。Codex 按位置信任 hook，所以 Rex 排在 Rexume 前面。
 
 apply 会整个替换 Claude 的 `enabledPlugins` 和 `extraKnownMarketplaces`，所以 Rexume 的插件和它的 marketplace 都要在这里声明。插件文件、Pi 扩展和 LaunchAgent 由 Rexume 安装。
 
-Rex 和 Rexume 安装[各自的 skill](#skill-管理)。关掉 **Integrate with available agents** 会删掉 Rex 的 skill，但下一次 apply 会恢复 hook。要停用这个集成，还要从两份配置里删掉它的 hook。
+Rex 和 Rexume 安装[各自的 skill](#skill-管理)。要停用 Rex 集成，除了关闭 **Integrate with available agents**，还要移除后台升级任务中的安装步骤，否则下次升级会重新启用集成。
 
-**Let agents name sessions** 保持关闭，因为 Rex 会让每个 worker 都去改共享 session 的名字。改由协调的 agent 来命名。这个偏好、`setup-rex` 和两个 agent 的 session-start hook 要保持一致。
+**Let agents name sessions** 保持关闭，因为 Rex 会让每个 worker 都去改共享 session 的名字。改由协调的 agent 来命名。这个偏好、`setup-rex` 和后台升级任务的 `--session-naming=false` 要保持一致。
 
 [Codex 内嵌的 app server](#codex-配置) 和 [`open` wrapper](../dot_local/bin/executable_open) 防止 agent 继承另一个 pane 的 `REX_*` 变量。只要那个 pane 还在，`rex whoami` 就会接受它。
 
@@ -205,11 +207,9 @@ Rex 和 Rexume 安装[各自的 skill](#skill-管理)。关掉 **Integrate with 
 
 ### hook 漂移
 
-apply 会按本仓库恢复 hook 命令。这些命令丢掉 Rex 的报错，所以过时的命令会让 agent 在没有任何报错的情况下失去 pane 上下文。[hook 检查](../.chezmoiscripts/run_after_check-rex-hooks.sh)对检测到的 agent，在 `rex skill status` 没有把 hook 标为 current 或 unsupported 时发出警告。
+Rex 更新 app 和 server 后，旧 hook 可能悄悄丢失 pane 上下文。后台升级任务运行 `rex --autostart=false skill setup --session-naming=false`，更新 Rex 支持且已安装的 agent 集成。Codex 跳过尚未信任的新命令，更新后在 `/hooks` 核对。
 
 app 和 server 各自更新。[Shell 启动文件](../dot_zshenv)先用 pane 的 CLI，再用本机 server 的 CLI，最后才用 Homebrew 从 app 链接的 CLI。改 hook 之前先查看 `rex version` 和 `rex server status`，旧的 server 可能把新的 hook 报告为过时。在 Rex 设置里更新 server 之前先保存工作，重启 server 会关闭所有 session。
-
-把 HOME 设成一个空的临时目录，运行 `rex skill setup --session-naming=false` 生成新的条目。如果条目和源文件不同，Claude 设置片段里的 hook 和 Codex 的 hooks 文件都跟随上游，不能手改，要等上游更新后由同步工单带进来。如果条目已经相同，在 Rex pane 里、sandbox 外用平时的 HOME 运行一次同样的命令，刷新已安装的 skill stub。
 
 ## Agent guard
 
@@ -217,7 +217,7 @@ app 和 server 各自更新。[Shell 启动文件](../dot_zshenv)先用 pane 的
 
 guard 启动不了时，每个 agent 都必须阻止受保护的调用。Claude Code 和 Codex 的 hook 要保持 `onFailure` 为 `"block"`。hook 超时要大于 guard 的内部时限，升级时查看 [guard 的运行时要求](https://github.com/Entwining/agent-guard/blob/main/docs/setup.md#register-claude-code)。`guard-bash` 自己处理缺失的二进制，这样报错里能写出安装命令。
 
-Antigravity [忽略用户 hook 的执行错误](https://antigravity.google/docs/hooks/)。`PreToolUse` 或 `PostToolUse` 失败时，[shell 兜底](../.chezmoitemplates/antigravity/hooks.json)以成功状态退出，拒绝这次调用或扣下输出。shell 启动失败或 hook 超时时它无法起作用。
+Antigravity [忽略用户 hook 的执行错误](https://antigravity.google/docs/hooks/)。`PreToolUse` 或 `PostToolUse` 失败时，[shell 兜底](../.chezmoitemplates/antigravity/hooks.json)以成功状态退出，拒绝这次调用或扣下输出。shell 启动失败或 hook 超时时它无法起作用。Antigravity CLI 在返回命令结果前用 Gitleaks 检查输出，命中或检查失败时扣下输出，原文仍可能留在本机记录里。Claude Code 的 Bash 事后提醒无法阻止输出到达模型，已停用。
 
 command sandbox 和 guard 防止 agent 因失误或听从读到的内容里植入的指令而损坏机器或泄露凭据，挡不住有意绕过它们的 agent；那需要单独的账号或机器，而这套环境放弃了这一点，因为 agent 要用用户自己已登录的 CLI、工具链和 checkout。guard 不认识的凭据目录在 [`sandbox/credential-directories.json`](../.chezmoitemplates/sandbox/credential-directories.json) 里登记一次，它生成 guard 的声明，guard 因此拒绝 agent 读取这些目录。标记 `allowWrite` 的条目属于要在那里刷新登录的 CLI，这些目录同时对 sandbox 里的命令可写，轮换后的 token 才能存回去。声明所在的 `~/.config/agent-guard` 不能出现在任何 sandbox 写入路径里，否则 sandbox 里运行的代码能改掉它。Claude Code 的设置不用 `Read` deny 保护凭据文件，因为 Claude Code 会把这类规则并入 sandbox，作用到 sandbox 里的每个进程；agent 自己的读取由 guard 拦截。
 
@@ -229,13 +229,13 @@ command sandbox 和 guard 防止 agent 因失误或听从读到的内容里植�
 
 ## Agent 浏览器
 
-agent 操作网页用 Google Chrome Beta，由 [`chrome-agent`](../dot_local/bin/executable_chrome-agent) 用独立的 profile 和 127.0.0.1 上的 DevTools 端口启动，连接时不弹出需要有人在 Mac 前点击的 `Allow remote debugging?`。它是另一个 app，而不是个人 Chrome 的另一个 profile：Chrome 在默认数据目录上忽略 `--remote-debugging-port`，在个人数据目录上开端口会暴露其中所有 profile，而 `Google Chrome.app` 的第二个实例和个人 Chrome 共用同一个 app 身份。launcher、`chrome-agent` MCP server、Oracle 的 `browser.remoteChrome` 和 [Snowflake CLI wrapper](#snowflake-cli) 都写明了这个端口。
+agent 操作网页用 Google Chrome Beta，由 [`chrome-agent`](../dot_local/bin/executable_chrome-agent) 用独立的 profile 和 127.0.0.1 上的 DevTools 端口启动，连接时不弹出需要有人在 Mac 前点击的 `Allow remote debugging?`。它是另一个 app，而不是个人 Chrome 的另一个 profile：Chrome 在默认数据目录上忽略 `--remote-debugging-port`，在个人数据目录上开端口会暴露其中所有 profile，而 `Google Chrome.app` 的第二个实例和个人 Chrome 共用同一个 app 身份。launcher、`chrome-agent` MCP server 和 [Snowflake CLI wrapper](#snowflake-cli) 都写明了这个端口。
 
 本地进程，包括 sandbox 里的命令，都能通过没有认证的 DevTools 端口操作 Chrome Beta、读取它的 cookie。换成随机端口号，或者用这些进程读得到的 token 保护，都起不到隔离作用。只有在这个浏览器只登录 [agent 需要的账号](SETUP.md#装完之后)时，才接受这种暴露。端口保持只绑定 loopback，绝不传 `--remote-allow-origins=*`，它会去掉 Chrome 防止网页连接的 Origin 检查。
 
-每个 `chrome-agent` MCP server 按需启动 Chrome Beta。浏览器之后退出时，[在 sandbox 外运行 `chrome-agent`](../.chezmoitemplates/agents/local.md)，为已有的 server 和 Oracle 重新启动它。macOS 可能在登录时用默认数据目录重新打开 Chrome Beta。launcher 只让这个实例退出，遇到其他不在端口上应答的实例时只报告。如果按需启动不可靠，用 LaunchAgent 让浏览器常驻。
+每个 `chrome-agent` MCP server 按需启动 Chrome Beta。浏览器之后退出时，[在 sandbox 外运行 `chrome-agent`](../.chezmoitemplates/agents/local.md)，为已有的 server 重新启动它。macOS 可能在登录时用默认数据目录重新打开 Chrome Beta。launcher 只让这个实例退出，遇到其他不在端口上应答的实例时只报告。如果按需启动不可靠，用 LaunchAgent 让浏览器常驻。
 
-agent 工作时让 Chrome Beta 留在后台。打开 `/json/new` 或调用不带 `background` 的 `Target.createTarget` 会恢复最小化的窗口。所以 MCP server 用 `--backgroundNewPages`，Oracle 用 `browser.noFocus`，Snowflake wrapper 创建后台 target。Snowflake 在登录卡住时可能把窗口拉到前面，Oracle 在远程 attach 时遇到 Cloudflare 检查或无法模拟焦点时也可能这样。
+agent 工作时让 Chrome Beta 留在后台。打开 `/json/new` 或调用不带 `background` 的 `Target.createTarget` 会恢复最小化的窗口。所以 MCP server 用 `--backgroundNewPages`，Snowflake wrapper 创建后台 target。Snowflake 在登录卡住时可能把窗口拉到前面。
 
 `chrome-user` MCP server 用 `--autoConnect` 连接个人 Chrome，只用于需要用户个人账号或已打开标签页的任务，Chrome 每次连接的 Allow 提示保护这些登录。Claude Code 和 Pi 从[同一个片段](../.chezmoitemplates/mcp/servers.json)渲染 MCP server，Codex 从同一个条目渲染 `chrome-agent` 表；Codex 用自带的 Chrome 插件连接个人 Chrome，不用 `chrome-user`。该用哪个浏览器写在 [`local.md`](../.chezmoitemplates/agents/local.md) 的 Tools 里。只有 server 名字时，agent 会用个人 Chrome 打开工作 dashboard。
 
@@ -253,10 +253,12 @@ Pi 通过 [`~/.pi/agent/AGENTS.md`](../private_dot_pi/private_agent/private_AGEN
 
 每个运行时在需要的事件上交付[提醒片段](../.chezmoitemplates/agents/reminders/)，不经过根模板。新增提醒时，加一个片段，再在每个适配器里接上它的事件。[证据提醒](../.chezmoitemplates/agents/reminders/evidence.md)放在用户提示旁：上游在长会话回放中发现，比起在启动时交付同一要求，这样更能促使 agent 在报告问题前查证；本地启动指令仍保留原有的证据要求。[压缩提醒](../.chezmoitemplates/agents/reminders/compaction.md)在接续时要求重新核对会话带过来的状态，继续遵守 skill 加载和对话语言要求。压缩后，证据提醒要在压缩提醒之后再交付一次，因为摘要可能丢掉原来跟在用户提示后面的那份。
 
+四个运行时在第四次压缩后随新提示附上[交接提醒](../.chezmoitemplates/agents/reminders/handoff.md)。独立的新任务交给同一个 Rex session 里的新会话，当前任务的后续工作和其他 agent 委派的工作留在原会话。Codex 只统计当前记录，分叉前的压缩可能不计入。
+
 - Claude Code 的 [`reminders.sh`](../dot_claude/hooks/executable_reminders.sh.tmpl) 和 Codex 托管的 [`reminders`](../dot_codex/managed-hooks/executable_reminders.tmpl) 在每次 `UserPromptSubmit` 和来源为 `compact` 的 `SessionStart` 各交付一份。Claude Code 子 agent 收不到 `UserPromptSubmit`，所以由 `SubagentStart` 用 JSON `additionalContext` 交付证据提醒，这个事件会忽略普通输出。Codex 给委派的任务本来就会提交提示。
 - Codex 要靠 [requirements 脚本](../.chezmoiscripts/run_onchange_after_setup-codex-requirements.sh.tmpl)注册这个 hook。它处理提示的分支还带着 Codex 专用的 Markdown 链接规则。Codex 在压缩和下一轮之间退出时，[排队的提醒可能丢失](https://github.com/openai/codex/issues/56316)，hook 在 resume 时补不回来。
-- [Pi 的 `reminders.ts` 扩展](../private_dot_pi/private_agent/extensions/reminders.ts.tmpl)把提醒插进请求，不保存在 session 里。证据提醒放在每条提示之后，两种提醒放在压缩后保留下来的旧消息之后，这样两次压缩之间，每次请求都是下一次请求的前缀，可以用作缓存。
-- [Antigravity CLI](../dot_gemini/antigravity-cli/private_hooks.ts.tmpl) 在每轮开始时发送证据提醒，在 checkpoint 之后的第一次 `PreInvocation` 发送两种提醒。自动压缩和 `/compact <task>` 可能在 hook 运行之后才写 checkpoint，所以第一次回复可能早于提醒。
+- [Pi 的 `reminders.ts` 扩展](../private_dot_pi/private_agent/extensions/reminders.ts.tmpl)把提醒插进请求，不保存在 session 里。证据提醒放在每条提示之后，两种提醒放在压缩后保留下来的旧消息之后，这样两次压缩之间，每次请求都是下一次请求的前缀，可以用作缓存。模型支持在会话中插入系统消息时使用系统消息，否则用 `<system-reminder>` 标出提醒，避免交接时把它当成用户授权。
+- [Antigravity CLI](../dot_gemini/antigravity-cli/private_hooks.ts) 在每轮开始时发送证据提醒，在 checkpoint 之后的第一次 `PreInvocation` 发送两种提醒。自动压缩和 `/compact <task>` 可能在 hook 运行之后才写 checkpoint，所以第一次回复可能早于提醒。更新时一起部署入口和[提醒模块](../dot_gemini/antigravity-cli/private_reminders.ts.tmpl)。
 
 改用新适配器后，chezmoi 不会自动删掉已退役的 `~/.claude/hooks/post-compact-reminder.sh`、`~/.codex/managed-hooks/compaction-reminder`、`~/.codex/managed-hooks/contextual-markdown-links` 和 `~/.pi/agent/extensions/compaction-reminder.ts`。等新注册生效后清理这些文件；Pi 的旧扩展还在时会重复交付压缩提醒。
 
