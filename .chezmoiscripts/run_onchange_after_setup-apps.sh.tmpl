@@ -1,26 +1,29 @@
 {{- $upstream := includeTemplate "chezmoi/upstream.run_onchange_after_setup-apps.sh" . -}}
 {{- $override := "update the override in .chezmoiscripts/run_onchange_after_setup-apps.sh.tmpl" -}}
 {{- /*
-这个脚本继承上游的 app 设置脚本，删掉本机没装的 app，再加上本机 Itsycal 的设置。
+这个脚本继承上游的 app 设置脚本，去掉本机 Brewfile 排除的 Bob 和 Xnip，再加上本机的 Itsycal 设置。
 
 继承了什么：
-除了下面「没有继承什么」列出的，上游的设置都继承，上游以后新增的设置也会跟着生效。
 - Itsycal 高亮周六和周日
 - Itsycal 菜单栏日期用空心样式
-上游写设置前退出 app、写完再打开的部分也保留。
+- 写设置前先退出 Itsycal，写完再打开
 
-没有继承什么，本机 Brewfile 排除了 Bob、Xnip 这两个 app。冒号后面是上游的设置：
-- Bob：Option+Shift+I 打开输入翻译窗口
-- Xnip：截图存为 PNG；截图完成不播放声音；不显示菜单栏图标；Option+A 开始截图；没选保存位置时提示去 Xnip 里选
-- 上游写设置前先打开 Bob、Itsycal、Xnip，等 Bob 和 Xnip 建好设置存储
-- Itsycal：一周从周一开始（WeekStartDOW）
-- Itsycal：日程显示 3 天
+没有继承什么：
+- Bob 用 Option+Shift+I 打开输入翻译窗口
+- Xnip 把截图存为 PNG
+- Xnip 截图完成后不播放声音
+- Xnip 隐藏菜单栏图标
+- Xnip 用 Option+A 开始截图
+- Xnip 没有保存位置时提示用户在 app 里选择文件夹
+- 写设置前先打开 Bob、Itsycal 和 Xnip，等待 Bob 和 Xnip 建好设置存储。Itsycal 自己不需要这一步。
+- Itsycal 的一周从周一开始（WeekStartDOW）。本机保留现有设置。
+- Itsycal 的日程显示 3 天
 
-本地改了什么：
-- Itsycal 日程显示 7 天
-- Itsycal 菜单栏图标旁显示带秒的 24 小时制时间
-- Itsycal 菜单栏图标里显示月份
-- Itsycal 尺寸用中号
+本机改了什么：
+- Itsycal 的日程改为显示 7 天
+- 菜单栏图标旁显示带秒的 24 小时制时间
+- 菜单栏图标里显示月份
+- Itsycal 用中号尺寸
 - Itsycal 用深色主题
 */ -}}
 {{- /* 上游先打开 Bob、Itsycal 和 Xnip，等 Bob 和 Xnip 建好设置存储；Itsycal 不需要等，这一段只留下定义 itsycal 的那一行。 */ -}}

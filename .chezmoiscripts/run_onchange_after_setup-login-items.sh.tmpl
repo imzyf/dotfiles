@@ -1,5 +1,16 @@
 {{- $upstream := includeTemplate "chezmoi/upstream.run_onchange_after_setup-login-items.sh" . -}}
-{{- /* 本机的 Brewfile 排除了这三个应用。上游脚本会在写入登录项前检查所有应用是否已安装。 */ -}}
+{{- /*
+这个脚本继承上游的登录项脚本，从上游列表里去掉本机 Brewfile 排除的 app。
+
+继承了什么：
+- 登录时自动打开 Itsycal、Raycast、Surge 和 Rex。上游以后新增的登录项也会跟着生效。
+- 先检查列表里的 app 是否都已安装。只要有一个没装，脚本就会退出，不添加任何登录项。
+- 通过 System Events 按 app 路径补上缺少的登录项，保留已有的登录项。
+
+没有继承什么：
+- Bob 和 Xnip。本机 Brewfile 排除了所有通过 mas 安装的 app。
+- Input Source Pro。本机 Brewfile 单独排除了 input-source-pro 这个 cask。
+*/ -}}
 {{- range list "com.hezongyidev.Bob" "com.runjuu.Input-Source-Pro" "com.zzd.Xnip" -}}
 {{-   $entry := printf "  '%s',\n" . -}}
 {{-   if ne (len (splitList $entry $upstream)) 2 }}{{ fail (printf "Expected exactly one login item for %s; update .chezmoiscripts/run_onchange_after_setup-login-items.sh.tmpl" .) }}{{ end -}}

@@ -1,5 +1,24 @@
 {{- $upstream := includeTemplate "chezmoi/upstream.run_onchange_before_install-brew-packages.sh.tmpl" . -}}
-{{- /* 本机的 Brewfile 排除了 mas，只保留 brew bundle 的重试循环。 */ -}}
+{{- /*
+这个脚本继承上游的 Homebrew 安装脚本，去掉切换 App Store 区域的步骤，再让上游 Brewfile 的变化也能触发安装。
+
+继承了什么：
+- 如果还没装 Homebrew，就安装它。
+- 首次安装 Homebrew 后关闭分析统计。
+- 用 brew bundle --no-upgrade 安装本机 Brewfile 里的软件包。
+- 安装失败后等 10 秒再试，最多尝试 3 次。
+- 移除 Codex 的隔离属性。
+- 移除 Maskey 的隔离属性。
+- 运行 mk setup 设置 Maskey 服务。
+- 运行 mk skill install 安装 Maskey 的 skill。
+- 运行 sessidx skill install 安装 sessidx 的 skill。
+
+没有继承什么：
+- 上游为了让 mas 使用美国区 App Store，必要时会临时把 AppleLocale 改为 en_US，结束时再恢复。本机 Brewfile 排除了 mas 和所有通过 mas 安装的 app，安装时保留原来的区域设置。
+
+本机加了什么：
+- 本机 Brewfile 在运行时才读取上游副本。脚本同时记录两份 Brewfile 的哈希，改动任意一份都会让 chezmoi 重新运行安装脚本。
+*/ -}}
 {{- $region := `(?ms)^# zsh inherits function traps[^\n]*\nTRAPHUP TRAPINT TRAPTERM\(\).*?AppleLocale.*?^(  attempt=1\n  # A mas upgrade [^\n]*\n  until brew bundle [^\n]*\n(?:    [^\n]+\n)+  done)\n\)\ntrap - HUP INT TERM$` -}}
 {{- if ne (len (regexFindAll $region $upstream -1)) 1 }}{{ fail "Homebrew locale block changed; update the install-brew-packages overlay" }}{{ end -}}
 {{- $block := regexFind $region $upstream -}}

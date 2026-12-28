@@ -1,5 +1,51 @@
 {{- $upstream := includeTemplate "chezmoi/upstream.run_onchange_after_setup-rex.sh" . -}}
-{{- /* 让这些设置保持 Rex 的默认值：删掉上游写入它们的那一行，连同紧挨在上面的注释；上游不再写某个 key 时报错。 */ -}}
+{{- /*
+这个脚本继承上游的 Rex 设置脚本，去掉部分界面和终端设置，再把字号改为 16.5 磅。
+
+继承了什么：
+- Rex app 用 snapshot 更新渠道
+- Rex server 用 snapshot 更新渠道
+- 开启开发者模式
+- 开启实验版快速切换器
+- 开启 Remote Control
+- 允许 Rex server 主动连接 tailnet
+- 关闭 agent 自动命名 session
+- app 图标只在 Dock 里显示
+- 隐藏命令面板和新建标签页按钮
+- 隐藏 pane 的关闭、浮动、最小化、向下拆分、向右拆分和缩放按钮
+- 侧边栏隐藏活动
+- 标签页图标颜色跟随当前 pane
+- 终端上下内边距设为 10
+- 使用深色外观
+- 垂直排列标签页
+- 开启彗星光标效果
+- 始终显示 pane 标题栏
+- 显示当前 pane 的边框
+- 当前 pane 的边框不透明度设为 15%
+- 按 session 分组显示活动
+- 终端里 Option 用作 Alt
+- 终端光标不闪烁
+- 开启平滑滚动
+- 使用 Display P3 色彩空间
+- 关闭自动提高文字对比度
+- 如果 Rex 正在运行，提示重新打开 app，让 server 继续运行
+
+没有继承什么：
+- 终端字体设为 Inconsolata LGC Nerd Font Mono
+- 备用字体设为 PingFang SC 和 Noto Sans Nag Mundari
+- 终端行高参数 terminalCellHeightPercent 设为 30
+- 终端内边距使用背景色
+- 新 session 从 chezmoi 源目录开始
+- pane 使用紧凑布局
+- 非活动 pane 的背景完全不透明
+- 关闭程序活动提示音
+- 关闭程序活动的 Dock 角标
+- 关闭复制动画
+- 关闭选区圆角
+
+本机改了什么：
+- 终端字号从 12 磅改为 16.5 磅
+*/ -}}
 {{- range list "Workspace.inactivePaneSurfaceOpacity" "Workspace.newSessionDirectory" "Workspace.paneDensity" "Workspace.playsProgramActivitySounds" "Workspace.showsProgramActivityDockBadge" "Workspace.terminalCellHeightPercent" "Workspace.terminalCopyAnimation" "Workspace.terminalFallbackFontNames" "Workspace.terminalFontName" "Workspace.terminalPaddingColor" "Workspace.terminalSelectionRoundedCorners" -}}
 {{-   $write := printf `(?m)^(#.*\n)*defaults write \$domain %s .*\n` (regexQuoteMeta .) -}}
 {{-   if not (regexMatch $write $upstream) }}{{ fail (printf "chezmoi/upstream.run_onchange_after_setup-rex.sh no longer writes %s; update the override in .chezmoiscripts/run_onchange_after_setup-rex.sh.tmpl" .) }}{{ end -}}

@@ -1,9 +1,8 @@
 {{- $upstream := includeTemplate "chezmoi/upstream.run_onchange_after_setup-macos-defaults.sh" . -}}
 {{- /*
-这个脚本继承上游的 macOS 设置脚本，删掉其中一部分设置，再加上本机的设置。
+这个脚本继承上游的 macOS 设置脚本，去掉部分偏好设置，再加上本机的设置。
 
 继承了什么：
-除了下面「没有继承什么」列出的，上游的设置都继承，上游以后新增的设置也会跟着生效。
 - 列表排序方式用 Universal
 - 短日期格式用 y-MM-dd
 - 24 小时制
@@ -39,8 +38,10 @@
 - 启用 Ctrl+Option+Space 切换到下一个输入法（编号 61）
 - 关闭 Cmd+Space 打开 Spotlight（编号 64）
 - 关闭 Cmd+Option+Space 打开 Finder 搜索窗口（编号 65）
-- 插电时不 idle sleep
-上游最后重启 ControlCenter、Dock 和 Finder，把设置应用到当前会话，再提示重新登录，这些也都保留。
+- 接通电源时不因闲置而睡眠
+- 重启 ControlCenter、Dock 和 Finder
+- 应用按键重复设置
+- 提示退出登录后重新登录
 
 没有继承什么：
 - 区域里的「一周从周一开始」（fw=mon）
@@ -54,7 +55,7 @@
 - 关闭编号 164 的快捷键（没有设按键，上游没写用途）
 - 关闭编号 260 的快捷键（Cmd+Esc，上游没写用途）
 
-本地改了什么：
+本机改了什么：
 - 区域设为 en_US，一周按美国默认从周日开始
 - 显示所有文件扩展名
 - F1 到 F12 当作标准功能键
