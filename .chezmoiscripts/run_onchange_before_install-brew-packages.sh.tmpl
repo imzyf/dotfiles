@@ -1,3 +1,12 @@
-{{ includeTemplate "chezmoi/upstream.run_onchange_before_install-brew-packages.sh.tmpl" . -}}
+{{- $upstream := includeTemplate "chezmoi/upstream.run_onchange_before_install-brew-packages.sh.tmpl" . -}}
+{{- /* 本机的 Brewfile 排除了 mas，只保留 brew bundle 的重试循环。 */ -}}
+{{- $region := `(?ms)^# zsh inherits function traps[^\n]*\nTRAPHUP TRAPINT TRAPTERM\(\).*?AppleLocale.*?^(  attempt=1\n  # A mas upgrade [^\n]*\n  until brew bundle [^\n]*\n(?:    [^\n]+\n)+  done)\n\)\ntrap - HUP INT TERM$` -}}
+{{- if ne (len (regexFindAll $region $upstream -1)) 1 }}{{ fail "Homebrew locale block changed; update the install-brew-packages overlay" }}{{ end -}}
+{{- $block := regexFind $region $upstream -}}
+{{- $retry := regexReplaceAll $region $block "${1}" -}}
+{{- $retry = regexReplaceAll `(?m)^  # A mas upgrade [^\n]*\n` $retry "" -}}
+{{- $script := replace $block (regexReplaceAll `(?m)^  ` $retry "") $upstream -}}
+{{- if contains "AppleLocale" $script }}{{ fail "Homebrew installer still changes AppleLocale" }}{{ end -}}
+{{ $script -}}
 {{- /* Brewfile 运行时才读取上游副本，所以也嵌入副本的 hash，让副本变化时重新运行 brew bundle。 */ -}}
 # Upstream Brewfile hash: {{ include ".chezmoitemplates/homebrew/upstream.Brewfile" | sha256sum }}

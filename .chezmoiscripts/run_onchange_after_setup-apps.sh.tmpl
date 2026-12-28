@@ -5,15 +5,13 @@
 
 继承了什么：
 除了下面「没有继承什么」列出的，上游的设置都继承，上游以后新增的设置也会跟着生效。
-- 把 Itsycal、Raycast、Surge 加进登录项
 - Itsycal 高亮周六和周日
 - Itsycal 菜单栏日期用空心样式
 上游写设置前退出 app、写完再打开的部分也保留。
 
-没有继承什么，本机 Brewfile 排除了 Bob、Input Source Pro、Xnip 这三个 app。冒号后面是上游的设置：
-- Bob：加进登录项；Option+Shift+I 打开输入翻译窗口
-- Input Source Pro：加进登录项
-- Xnip：加进登录项；截图存为 PNG；截图完成不播放声音；不显示菜单栏图标；Option+A 开始截图；没选保存位置时提示去 Xnip 里选
+没有继承什么，本机 Brewfile 排除了 Bob、Xnip 这两个 app。冒号后面是上游的设置：
+- Bob：Option+Shift+I 打开输入翻译窗口
+- Xnip：截图存为 PNG；截图完成不播放声音；不显示菜单栏图标；Option+A 开始截图；没选保存位置时提示去 Xnip 里选
 - 上游写设置前先打开 Bob、Itsycal、Xnip，等 Bob 和 Xnip 建好设置存储
 - Itsycal：一周从周一开始（WeekStartDOW）
 - Itsycal：日程显示 3 天
@@ -25,16 +23,6 @@
 - Itsycal 尺寸用中号
 - Itsycal 用深色主题
 */ -}}
-{{- /* 从登录项列表里删掉本机没装的 app。 */ -}}
-{{- $loginItems := `(?m)^for id in ([^$\n]+); do\n  osascript -e "tell application \\"System Events\\" to make login item ` -}}
-{{- if ne (len (regexFindAll $loginItems $upstream -1)) 1 }}{{ fail (printf "chezmoi/upstream.run_onchange_after_setup-apps.sh no longer has exactly one login item loop; %s" $override) }}{{ end -}}
-{{- $loginItemLoop := regexFind $loginItems $upstream -}}
-{{- $ids := splitList " " (regexReplaceAll $loginItems $loginItemLoop "${1}") -}}
-{{- range list "com.hezongyidev.Bob" "com.runjuu.Input-Source-Pro" "com.zzd.Xnip" -}}
-{{-   if not (has . $ids) }}{{ fail (printf "chezmoi/upstream.run_onchange_after_setup-apps.sh no longer adds %s as a login item; %s" . $override) }}{{ end -}}
-{{-   $ids = without $ids . -}}
-{{- end -}}
-{{- $upstream = replace $loginItemLoop (regexReplaceAll $loginItems $loginItemLoop (printf "for id in %s; do\n  osascript -e \"tell application \\\"System Events\\\" to make login item " (join " " $ids))) $upstream -}}
 {{- /* 上游先打开 Bob、Itsycal 和 Xnip，等 Bob 和 Xnip 建好设置存储；Itsycal 不需要等，这一段只留下定义 itsycal 的那一行。 */ -}}
 {{- $startup := `(?m)^# Bob and Xnip are sandboxed\..*\n(.+\n)*` -}}
 {{- if ne (len (regexFindAll $startup $upstream -1)) 1 }}{{ fail (printf "chezmoi/upstream.run_onchange_after_setup-apps.sh no longer has exactly one paragraph that starts Bob and Xnip; %s" $override) }}{{ end -}}

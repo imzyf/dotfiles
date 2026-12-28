@@ -4,7 +4,6 @@ tap "getsentry/tools"
 tap "inngest/tap"
 tap "resend/cli"
 tap "shaharia-lab/tap"
-tap "steipete/tap"
 
 # Static checker for GitHub Actions workflow files
 brew "actionlint"
@@ -50,14 +49,14 @@ brew "lychee"
 brew "mas"
 # Simple tool to make locally trusted development certificates
 brew "mkcert"
-# Bundle prompts + files for second-model review
-brew "steipete/tap/oracle", trusted: true
 # Pinentry for GPG on Mac
 brew "pinentry-mac"
 # Pluggable multi-language version manager
 brew "proto"
 # Go-based command-line wrapper for easy interaction with Datadog APIs
 brew "datadog-labs/pack/pup", trusted: true
+# Interpreted, interactive, object-oriented programming language
+brew "python"
 # CLI for the Resend email API
 brew "resend/cli/resend", trusted: true
 # Restore Rex sessions and their coding agent conversations after the server stops

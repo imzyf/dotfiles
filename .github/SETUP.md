@@ -47,9 +47,9 @@ sh -c "$(curl -fsLS https://get.chezmoi.io)" -- -b "$(mktemp -d)" init --apply i
 
 运行 `gh auth login -p https`，之后才能通过 HTTPS push 到 GitHub、拉取私有仓库。后台任务也要有这个登录才能升级 gh 扩展。
 
-Homebrew 会安装 [Rex Snapshot](../Brewfile)。打开一个本机的 Rex app，如果安装期间它就在运行，重新打开一次。让 server 保持运行。在普通的 Rex pane 里、agent 的 sandbox 之外运行一次 [`setup-rex`](../dot_local/bin/executable_setup-rex)。在 Codex 里用 `/hooks` 检查并信任 Rex 和 Rexume 的 hook。
+Homebrew 会安装 [Rex Snapshot](../Brewfile)。打开一个本机的 Rex app，如果安装期间它就在运行，重新打开一次。让 server 保持运行。在普通的 Rex pane 里、agent 的 sandbox 之外运行一次 [`setup-rex`](../dot_local/bin/executable_setup-rex.tmpl)。在 Codex 里用 `/hooks` 检查并信任 Rex 和 Rexume 的 hook。
 
-运行 `chrome-agent`，或者打开一个 Claude Code、Codex 或 Pi 会话，启动 [agent 浏览器](CONCEPTS.md#agent-浏览器)。本机任何进程都能使用它的会话，包括通过你的身份提供方访问其他 app。所以在 Chrome Beta 里只登录 ChatGPT、agent 要用的工作服务，以及 `snow` 用的身份提供方。如果通过 Google 登录 ChatGPT，之后退出 Google。
+运行 `chrome-agent`，或者打开一个 Claude Code、Codex 或 Pi 会话，启动 [agent 浏览器](CONCEPTS.md#agent-浏览器)。本机任何进程都能使用它的会话，包括通过你的身份提供方访问其他 app。在 Chrome Beta 里按需登录，用完后退出身份提供方，除非 `snow` 等工具还需要这个会话。
 
 ## 日常操作
 
@@ -58,6 +58,8 @@ Homebrew 会安装 [Rex Snapshot](../Brewfile)。打开一个本机的 Rex app�
 [编辑加密文件](https://www.chezmoi.io/reference/commands/edit-encrypted/)需要 YubiKey，不要交给 agent。
 
 上游 [liby/dotfiles](https://github.com/liby/dotfiles) 的改动由 [`upstream-sync`](upstream-sync/) 整理成工单，逐个处理后合并进 `main`，不要手动从上游复制文件。
+
+需要检查已保存的会话时，运行 [`scan-session-secrets`](../dot_local/bin/executable_scan-session-secrets)。默认检查 Claude Code、Codex、Pi 和 Antigravity CLI，也可指定 `claude`、`codex`、`pi` 或 `agy`。报告列出位置和规则，路径可能包含项目名称。退出码 0 表示未命中，1 表示有命中，2 表示检查不完整。编码或拆开的值可能漏检。
 
 ### 重跑安装脚本
 
@@ -96,6 +98,8 @@ chezmoi apply "$target"
 2. apply `setup-gitconfig.sh`，根据卡重新生成 [Git 签名配置](CONCEPTS.md#git-身份和签名)。
 
 ## 更新已有的 Mac
+
+应用带有 `--claude-sandbox-git` 的 Claude Code 设置前，确认 `agent-guard --version` 至少为 0.8.33。先部署 Gitleaks 规则，再启用新的 Antigravity CLI hook。
 
 查看这台 Mac 上次 apply 之后的 commit，包括处理完的上游工单，或者合并进 fork 的上游改动。
 

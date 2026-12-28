@@ -1,0 +1,8 @@
+{{- $upstream := includeTemplate "chezmoi/upstream.run_onchange_after_setup-login-items.sh" . -}}
+{{- /* 本机的 Brewfile 排除了这三个应用。上游脚本会在写入登录项前检查所有应用是否已安装。 */ -}}
+{{- range list "com.hezongyidev.Bob" "com.runjuu.Input-Source-Pro" "com.zzd.Xnip" -}}
+{{-   $entry := printf "  '%s',\n" . -}}
+{{-   if ne (len (splitList $entry $upstream)) 2 }}{{ fail (printf "Expected exactly one login item for %s; update .chezmoiscripts/run_onchange_after_setup-login-items.sh.tmpl" .) }}{{ end -}}
+{{-   $upstream = replace $entry "" $upstream -}}
+{{- end -}}
+{{ $upstream -}}

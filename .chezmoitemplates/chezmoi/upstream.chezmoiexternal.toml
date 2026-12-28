@@ -19,11 +19,21 @@ stripComponents = 1
 ["Library/Rime"]
 type = "archive"
 # renovate: currentValue=main
-url = "https://github.com/iDvel/rime-ice/archive/a324536f15d62f0f46315c4ee93f58d01d294342.tar.gz"
+url = "https://github.com/iDvel/rime-ice/archive/1b6b7d8f02889df9a7fb17e6597bcb4b3835c8f9.tar.gz"
 stripComponents = 1
 # Not exact: Squirrel keeps build/ and the learned user dictionaries in this directory, and this
 # repository's patches and Lua come from source beside the archive.
 exclude = ["*/.github/**", "*/.gitignore", "*/AGENTS.md", "*/README.md", "*/build/**", "*/others/**"]
+
+# The LTS asset changes in place. Leave refreshPeriod unset to keep each Mac's first download.
+["Library/Rime/wanxiang-lts-zh-hans.gram"]
+type = "file"
+url = "https://github.com/amzxyz/RIME-LMDG/releases/download/LTS/wanxiang-lts-zh-hans.gram"
+
+["Library/Rime/context_lm/gpt2.gguf"]
+type = "file"
+url = "https://github.com/nova-ime/nova-model/releases/download/v1/gpt2.gguf"
+checksum.sha256 = "b72e0c8728e05454677373c700aba7860c8595c589d73b39683e3de2671708e3"
 
 # Our own plugins follow main without a pin, so an update reaches each Mac at its next apply after
 # the period.

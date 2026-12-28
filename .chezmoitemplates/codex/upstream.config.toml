@@ -2,6 +2,7 @@ approval_policy = "on-request"
 approvals_reviewer = "auto_review"
 # Updates belong to unattended-upgrades; disable the startup prompt so unattended launches cannot wait for input.
 check_for_update_on_startup = false
+# `auto` may fall back to plaintext files.
 cli_auth_credentials_store = "keyring"
 default_permissions = "development"
 mcp_oauth_credentials_store = "keyring"
@@ -18,13 +19,13 @@ ambient-suggestions-enabled = false
 appshotSoundEnabled = false
 code-review-github-link-target = "github"
 composerPlainTextMode = true
-enabled-reasoning-efforts = ["medium", "xhigh", "max", "ultra"]
 # Keep the selected UI behavior when the desktop default writes queue.
 followUpQueueMode = "steer"
 git-always-force-push = true
 git-branch-prefix = ""
 git-pull-request-merge-method = "squash"
 mac-menu-bar-enabled = false
+notifications-dot-enabled = false
 open-link-in-target-preference = "external-browser"
 # Desktop's power-save blocker is separate from features.prevent_idle_sleep.
 preventSleepWhileRunning = true
@@ -72,6 +73,8 @@ pets = false
 pets_creation = false
 plugin_sharing = false
 prevent_idle_sleep = true
+# Desktop can enable this independently. Keep the CLI on the same sign-in store.
+secret_auth_storage = true
 
 [features.code_mode]
 enabled = true
@@ -93,13 +96,12 @@ hide_rate_limit_model_nudge = true
 ":root" = "read"
 ":slash_tmp" = "write"
 ":tmpdir" = "write"
-{{ range concat (includeTemplate "sandbox/allowed-write-paths.json" . | fromJson) (includeTemplate "sandbox/credential-write-paths.json" . | fromJson) (list "~/.codex") -}}
-{{ if hasPrefix "~/" . -}}
-{{ joinPath $.chezmoi.homeDir (trimPrefix "~/" .) | quote }} = "write"
-{{ else if not (hasPrefix "/private/tmp/" .) -}}
-{{ . | quote }} = "write"
+{{ range concat (includeTemplate "sandbox/allowed-write-paths.json" . | fromJson) (list "~/.codex") -}}
+{{ if not (hasPrefix "/private/tmp/" .) -}}
+{{ . | replace "~/" (print $.chezmoi.homeDir "/") | quote }} = "write"
 {{ end -}}
 {{ end -}}
+# Chrome fails without this entry: openai/codex#40254.
 "{{ .chezmoi.homeDir }}/.codex/plugins/cache/openai-bundled/browser" = "read"
 # No deny entries: any denied read keeps an approved escalation inside the
 # sandbox, so the shared denied reads are left to the agent guard here.
@@ -114,6 +116,7 @@ hide_rate_limit_model_nudge = true
 
 [permissions.development.network]
 enabled = true
+# Also lets an allowed hostname reach a private address.
 allow_local_binding = true
 
 [permissions.development.network.domains]
@@ -185,6 +188,7 @@ enabled = true
 [plugins."chrome@openai-bundled"]
 enabled = true
 
+# Add no mcp_servers.computer-use entry: it would override this plugin.
 [plugins."computer-use@openai-bundled"]
 enabled = true
 

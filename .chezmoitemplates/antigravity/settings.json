@@ -1,4 +1,41 @@
+{{- /*
+  agy reads its sandbox limits from permission rules: write_file paths become
+  writable, read_url hosts reachable. It ignores path globs, and a host covers
+  its subdomains.
+
+  write_file(.) is the workspace. When its account checks load slowly at startup,
+  agy drops from auto to default mode, which otherwise makes the workspace
+  read-only for sandboxed commands.
+
+  ~/.config needs its own entry even under read_file(*), or Git and gh fail. A
+  missing rule can be silent: `agy -p` may deny the command and still exit 0.
+*/ -}}
+{{- $home := .chezmoi.homeDir -}}
+{{- $allow := list "read_file(*)" (printf "read_file(%s/.config)" $home) "write_file(.)" -}}
+{{- range includeTemplate "sandbox/allowed-write-paths.json" . | fromJson -}}
+  {{- if not (contains "*" .) -}}
+    {{- $allow = append $allow (printf "write_file(%s)" (. | replace "~/" (print $home "/"))) -}}
+  {{- end -}}
+{{- end -}}
+{{- range includeTemplate "sandbox/allowed-domains.json" . | fromJson -}}
+  {{- $allow = append $allow (printf "read_url(%s)" (trimPrefix "*." .)) -}}
+{{- end -}}
+{{- range includeTemplate "sandbox/excluded-commands.json" "agy" | fromJson -}}
+  {{- $allow = append $allow (printf "command(%s)" .) -}}
+{{- end -}}
+{{- $deny := list -}}
+{{- range includeTemplate "sandbox/denied-read-paths.json" . | fromJson -}}
+  {{- $deny = append $deny (printf "read_file(%s)" (. | replace "~/" (print $home "/"))) -}}
+{{- end -}}
 {
+  "altScreenMode": "always",
   "colorScheme": "dark",
-  "usageIndicators": ["context", "quota", "reset"]
+  "enableTerminalSandbox": true,
+  "permissions": {
+    "allow": {{ $allow | uniq | toJson }},
+    "deny": {{ $deny | toJson }}
+  },
+  "toolPermission": "proceed-in-sandbox",
+  "usageIndicators": ["context", "quota", "reset"],
+  "verbosity": "low"
 }

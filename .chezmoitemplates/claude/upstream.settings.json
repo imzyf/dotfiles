@@ -7,7 +7,7 @@
     "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5-6",
     "CLAUDE_AUTO_BACKGROUND_TASKS": "1",
     "CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR": "1",
-    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "350000",
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000",
     "CLAUDE_CODE_DISABLE_CRON": "1",
     "CLAUDE_CODE_ENABLE_CFC": "0",
     "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
@@ -52,7 +52,6 @@
     "defaultMode": "auto",
     "allow": [
       "Bash(codex:*)",
-      "Bash(oracle:*)",
       "Bash(pi:*)",
       "Bash(snow:*)",
       "Edit",
@@ -85,26 +84,21 @@
   "sandbox": {
     "enabled": true,
     "failIfUnavailable": true,
-    "excludedCommands": [
-      "chezmoi:*",
-      "codex:*",
-      "docker:*",
-      "git:*",
-      "pgrep:*",
-      "ps:*",
-      "snow:*",
-      "surge-cli:*"
-    ],
+    {{- $excluded := list -}}
+    {{- range includeTemplate "sandbox/excluded-commands.json" "claude" | fromJson -}}
+      {{- $excluded = append $excluded (printf "%s:*" .) -}}
+    {{- end }}
+    "excludedCommands": {{ $excluded | toJson }},
     "filesystem": {
-      "allowWrite": {{ concat (includeTemplate "sandbox/allowed-write-paths.json" . | fromJson) (includeTemplate "sandbox/credential-write-paths.json" . | fromJson) (list "~/.claude" "~/.codex") | toPrettyJson | indent 6 | trim }},
+      "allowWrite": {{ concat (includeTemplate "sandbox/allowed-write-paths.json" . | fromJson) (list "~/.claude" "~/.codex") | toJson }},
       "denyRead": {{ includeTemplate "sandbox/denied-read-paths.json" . }},
-      "allowRead": {{ concat (includeTemplate "sandbox/allowed-read-paths.json" . | fromJson) (list "~/.gnupg") | toPrettyJson | indent 6 | trim }}
+      "allowRead": {{ concat (includeTemplate "sandbox/allowed-read-paths.json" . | fromJson) (list "~/.gnupg") | toJson }}
     },
     "network": {
       "allowedDomains": {{ includeTemplate "sandbox/allowed-domains.json" . }},
       "allowLocalBinding": true,
       "allowMachLookup": {{ includeTemplate "sandbox/allowed-mach-lookups.json" . }},
-      "allowUnixSockets": {{ concat (list (printf "/private/tmp/claude-%v" .chezmoi.uid)) (includeTemplate "sandbox/allowed-unix-sockets.json" . | fromJson) | toPrettyJson | indent 6 | trim }}
+      "allowUnixSockets": {{ concat (list (printf "/private/tmp/claude-%v" .chezmoi.uid)) (includeTemplate "sandbox/allowed-unix-sockets.json" . | fromJson) | toJson }}
     }
   },
   "hooks": {
@@ -114,7 +108,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/opt/homebrew/opt/agent-guard/bin/agent-guard --runtime claude",
+            "command": "/opt/homebrew/opt/agent-guard/bin/agent-guard --runtime claude --claude-sandbox-git",
             "timeout": 5,
             "onFailure": "block"
           }
@@ -126,40 +120,6 @@
           {
             "type": "command",
             "command": "~/.claude/hooks/pre-edit-warn-chezmoi.sh",
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/pre-bash-check-git-writes.sh",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/post-bash-scan-secrets.sh",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PostToolUseFailure": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/post-bash-scan-secrets.sh",
             "timeout": 10
           }
         ]
@@ -177,15 +137,6 @@
       }
     ],
     "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/bin/sh -c 'rex __internal session-start --agent claude --feature-session-naming=false 2>/dev/null || true'",
-            "timeout": 5
-          }
-        ]
-      },
       {
         "matcher": "compact",
         "hooks": [
@@ -221,15 +172,6 @@
           {
             "type": "command",
             "command": "rexume report claude",
-            "timeout": 5
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/bin/sh -c 'rex __internal prompt-submit --agent claude 2>/dev/null || true'",
             "timeout": 5
           }
         ]
