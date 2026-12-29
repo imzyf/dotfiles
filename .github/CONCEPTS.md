@@ -72,7 +72,9 @@ JSON 和 TOML modifier 在解析后的值已经一致时原样输出输入，所
 
 [app 设置脚本](../.chezmoiscripts/run_onchange_after_setup-apps.sh.tmpl)只为 Itsycal 写入偏好，保留本机的日程天数、时钟格式、图标月份、尺寸和主题，不设置每周的第一天。
 
-[登录项脚本](../.chezmoiscripts/run_onchange_after_setup-login-items.sh.tmpl)排除 Bob、Input Source Pro 和 Xnip。它先确认 Itsycal、Raycast、Surge 和 Rex 都已安装，再通过 System Events 补上缺少的登录项。单独改登录项不会重启 Itsycal。[默认应用检查](../.chezmoiscripts/run_after_check-default-apps.sh)只提示哪些文件类型需要在 Finder 里调整，不修改关联。
+[登录项脚本](../.chezmoiscripts/run_onchange_after_setup-login-items.sh.tmpl)排除 Bob、Input Source Pro 和 Xnip。它先确认 Itsycal、Raycast、Surge 和 Rex 都已安装，再通过 System Events 补上缺少的登录项。单独改登录项不会重启 Itsycal。
+
+[默认应用脚本](../.chezmoiscripts/run_after_setup-default-apps.sh)每次运行时都检查文件关联。在本机解锁后从前台终端交互运行时，脚本会请 macOS 弹窗确认需要更改的关联。远程、锁屏或非交互运行时只提示。如果 30 秒内没有检测到关联变化，脚本就停止请求，以免一直阻塞 `chezmoi apply`。
 
 [Finder 工具栏脚本](../.chezmoiscripts/run_onchange_after_setup-finder-toolbar.sh.tmpl)在 `~/Applications` 里构建 `Open in VS Code.app` 和 `Open in Rex.app`，并管理 Finder 工具栏的按钮列表。Finder 工具栏只能放 app，所以每个按钮都是一个 AppleScript 小程序，向 Finder 取要打开的路径，再交给 `open`：`Open in VS Code` 用 VS Code 打开选中的文件和文件夹，没有选中时打开最前面窗口的目录；`Open in Rex` 取第一个选中的文件夹，或者第一个选中的文件所在的目录，没有选中时取最前面窗口的目录，Rex 在 app 当前显示的 session 里以这个目录新开一个 tab。第一次点击某个按钮时，macOS 会询问是否允许它控制 Finder。脚本整个替换 `com.apple.finder` 里 `NSToolbar Configuration Browser` 的 `TB Item Identifiers` 和 `TB Item Plists`，工具栏的其他设置留给 Finder，所以在 Finder 里手动调整的按钮，下次脚本运行时会被覆盖。VS Code 和 Rex 都由 `Brewfile` 在 `before` 阶段安装，所以第一次 apply 就能构建两个按钮。
 
