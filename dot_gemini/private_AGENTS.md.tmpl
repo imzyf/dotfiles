@@ -1,1 +1,3 @@
-{{ includeTemplate "agents/local.md" . -}}
+{{ includeTemplate "agents/local.md" . }}
+
+终端沙箱把 `.git` 设为只读，linked worktree 也一样，还会阻止查询进程、访问 Rex 和 Docker 的 socket，以及访问 `gh` 保存登录凭据的钥匙串。对于已获授权的 Git 写操作、用 `gh` 访问 GitHub、运行 `docker`、用 `rex` 或 `rexume` 访问 Rex server、用 `ps` 或 `pgrep` 查询进程，第一次调用就设置 `BypassSandbox: true`。Git 读操作和 CLI 帮助命令在沙箱内单独运行。
