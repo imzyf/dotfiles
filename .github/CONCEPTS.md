@@ -27,7 +27,7 @@ LaunchAgent 在登录时和之后定期启动缺失的 daemon，并替换还在�
 按一个工具能等多久新版本，选择它的安装和更新方式。
 
 - Coding agent 跟随最新版本。Claude Code 和 Pi 由厂商安装程序安装。Claude Code 自己更新。unattended job 分别更新 Pi 和它的扩展，并升级 [`Brewfile`](../Brewfile) 里的 `antigravity-cli` 和官方的 `codex` cask。`antigravity-cli` cask 关掉了 `agy` 的自动更新。
-- `Brewfile` 安装 `ctx7` 和 `ops` skill 用到的服务 CLI，`twg` 除外。`twg` 由 agent 安装程序安装，由 unattended job 升级。Claude Code 的 sandbox 写不了 gh 的 extension 目录，所以 [setup 脚本](../.chezmoiscripts/run_onchange_after_install-gh-extensions.sh)在 apply 时安装 gh extension。安装可以早于[后台升级需要的 gh 登录](SETUP.md#装完之后)。
+- `Brewfile` 安装 `ops` skill 用到的服务 CLI，`twg` 除外。`twg` 由 agent 安装程序安装，由 unattended job 升级。Claude Code 的 sandbox 写不了 gh 的 extension 目录，所以 [setup 脚本](../.chezmoiscripts/run_onchange_after_install-gh-extensions.sh)在 apply 时安装 gh extension。安装可以早于[后台升级需要的 gh 登录](SETUP.md#装完之后)。
 - 后台开发工具的版本固定在 `.github/dev-tools`，随上游工单更新。
 - proto 管理 Node.js、Bun、pnpm 和 Go，rustup 管理 Rust。本仓库不给这些运行时固定版本，也不设等待期。proto 的 shim 要排在 Homebrew 前面，这样 CLI 依赖拉入的 Homebrew Node.js 和本地 `Brewfile` 装的 Homebrew `go` 不会覆盖项目选定的版本。
 - GUI 和日常 app 是 `Brewfile` 里的 cask。本机不用 mas 安装软件，本地覆盖层去掉上游的 `mas` formula 和所有 `mas` 条目。
@@ -177,7 +177,7 @@ Pi 的 `npmCommand` 对整个 `@earendil-works/*` scope 免除 npm 的[发布时
 
 每台 Mac 保留自己的模型和受信任目录。[设置 modifier](../dot_gemini/antigravity-cli/modify_private_settings.json) 管理[全屏显示、工具细节、用量指示器和沙箱权限](../.chezmoitemplates/antigravity/settings.json)。[hooks modifier](../dot_gemini/config/modify_private_hooks.json) 只替换 `~/.gemini/config/hooks.json` 里的 `dotfiles`。桌面 app 和 IDE 共用这份注册表，所以 [CLI 适配器](../dot_gemini/antigravity-cli/private_hooks.ts)跳过它们的 transcript。
 
-[引导记录](../dot_gemini/antigravity-cli/cache/private_onboarding.json.tmpl)同时标记个人版和企业版已完成引导，也会跳过企业版首次启动的条款页。工作区写权限让账号检查超时后仍能写入当前项目。共享域名列表放行登录和模型查询需要的三个 Google API 主机。需要 Keychain 或 Unix socket 的命令有单独的沙箱例外。
+[引导记录](../dot_gemini/antigravity-cli/cache/private_onboarding.json.tmpl)同时标记个人版和企业版已完成引导，也会跳过企业版首次启动的条款页。工作区写权限让账号检查超时后仍能写入当前项目。共享域名列表放行登录和模型查询需要的三个 Google API 主机。访问 GitHub 的 `gh` 命令要读钥匙串，`docker` 要连接 Docker socket，所以两者首次调用时就申请在沙箱外执行。pnpm 只额外放行它的全局配置文件，因为同目录下可能存有 registry token。
 
 ## Rex 集成
 
@@ -312,7 +312,6 @@ GitHub 验证 YubiKey 签名密钥的 OpenPGP 签名。GitLab 用注册在 GitLa
 claude-gateway/ANTHROPIC_AUTH_TOKEN
 claude-gateway/ANTHROPIC_VERTEX_BASE_URL
 claude-gateway/ANTHROPIC_VERTEX_PROJECT_ID
-context7/CONTEXT7_API_KEY
 git/GITLAB_USER_EMAIL
 git/GITLAB_USER_NAME
 glab/GITLAB_CLIENT_ID
@@ -329,7 +328,6 @@ typesafe/TYPESAFE_API_KEY
 各 namespace 的使用者：
 
 - `claude-gateway`：[Claude launcher](../dot_local/share/claude-launcher/bin/executable_claude) 只在 gateway 模式下用 `mk get` 读取这些条目。
-- `context7`：所有 Context7 的使用都经过 [Context7 skill](../dot_agents/skills/context7/SKILL.md)，它在 `mk run --store icloud context7` 里运行 `ctx7`，`CONTEXT7_API_KEY` 只到达这个子进程。这个 namespace 还可以有一个可选的 `CONTEXT7_BASE_URL`，默认没有；它指向一个转发官方 `/api/v2` 查询 API 的可信反向代理，结尾不带斜杠，同时要把这个主机加进共享的 [sandbox 允许列表](../.claude/rules/claude-code-settings.md#sandbox)。改 Context7 的配置后，通过 skill 运行一次 resolve 和 query 来验证。
 - `git`：[Git 配置脚本](../.chezmoiscripts/run_onchange_after_setup-gitconfig.sh.tmpl)用 `mk run` 把 `GITLAB_USER_EMAIL` 和 `GITLAB_USER_NAME` 写进 `gitlab.config`，作为 [GitLab 身份](#git-身份和签名)。
 - `glab`：[glab 设置脚本](../.chezmoiscripts/run_onchange_after_setup-glab.sh.tmpl)在 `mk run` 下的命令里，把私有 GitLab 的 OAuth application ID `GITLAB_CLIENT_ID` 和用逗号分隔的 container registry 域名 `GLAB_CONTAINER_REGISTRY_DOMAINS` 写进 glab 的配置；变量名就是 glab 自己读的名字。
 - `npm`：[npm registry 设置脚本](../.chezmoiscripts/run_after_setup-npm-registry.sh.tmpl)把 `NPM_PRIVATE_SCOPES` 里用逗号分隔的每个 scope 指向 `private.npm.registry` 提示输入的 registry，写进 `~/.npmrc`；这个 registry 拒绝保存的 token 时，通过浏览器重新登录。从列表里删掉的 scope 仍留在 `~/.npmrc` 里，要运行 `npm config delete <scope>:registry` 才会删掉。

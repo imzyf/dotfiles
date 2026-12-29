@@ -1,1 +1,3 @@
-{{ includeTemplate "agents/local.md" . -}}
+{{ includeTemplate "agents/local.md" . }}
+
+查询进程时，单独运行 `ps` 或 `pgrep`，拿到输出后再筛选。只有单独运行时，命令规则才会让它们在沙箱外执行。放进管道或复合命令时，沙箱会拒绝查询，整条命令却可能返回 0 且没有输出。
