@@ -42,9 +42,11 @@ Brewfile 安装脚本运行 [`brew bundle --no-upgrade`](https://docs.brew.sh/Ma
 
 一个 `run_onchange` 安装脚本先安装 proto 声明的工具，再逐个协调 [`.github/dev-tools`](dev-tools/) 里的声明，不删除机器上的其他工具；不要拆分它。Claude Code 的 Rust 插件运行 [`~/.local/bin/rust-analyzer`](../dot_local/bin/executable_rust-analyzer)，它在每个项目里都用 stable 工具链的 rust-analyzer。
 
-后台工具都不急着更新，所以可以共用一个发布时间等待期。等待期给维护者时间撤回被攻破的版本。npm 和 PyPI 的版本由上游的 Renovate 固定，它等待的时间不能短于安装脚本，否则会固定一个安装脚本拒绝的版本。mbx 和 gopls 的等待期只有 Renovate 执行，因为 mbx 从指定的 GitHub release 安装，Go module proxy 也不能按发布时间过滤。
+后台工具都不急着更新，所以可以共用一个发布时间等待期。等待期给维护者时间撤回被攻破的版本。npm 工具的版本由上游的 Renovate 固定，它等待的时间不能短于安装脚本，否则会固定一个安装脚本拒绝的版本。mbx 和 gopls 的等待期只有 Renovate 执行，因为 mbx 从指定的 GitHub release 安装，Go module proxy 也不能按发布时间过滤。
 
-安装脚本把 [`uv.toml`](../dot_config/uv/uv.toml) 里的等待期直接传给 `uv tool install`，uv 找不到部署的文件时也有效。有些 npm 进程不继承 `.zshenv`，所以安装脚本用 `npm config set` 把这条策略写进 `~/.npmrc`。这个文件可能存有 registry token，所以不放进源文件。
+Pyright 和 TypeScript 一起用 npm 安装。安装脚本会保留 uv 装的旧副本。卸载旧副本前，先用 `which -a pyright pyright-langserver` 确认两个命令都优先用 npm 的版本。
+
+有些 npm 进程不继承 `.zshenv`，所以安装脚本用 `npm config set` 把这条策略写进 `~/.npmrc`。这个文件可能存有 registry token，所以不放进源文件。
 
 npm、uv、pnpm（[`config.yaml`](../private_Library/private_Preferences/pnpm/config.yaml)）、Bun（[`.bunfig.toml`](../dot_bunfig.toml)）和 Cargo（[`config.toml`](../dot_cargo/config.toml)）对项目依赖保持同样的等待期。项目需要更新的版本时，用单条命令的覆盖方式。npm 的 `allow-git=none` 防止没有发布时间的 git 依赖绕过等待期。
 
